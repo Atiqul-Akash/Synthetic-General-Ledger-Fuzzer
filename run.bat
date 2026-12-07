@@ -1,48 +1,52 @@
 @echo off
 setlocal enabledelayedexpansion
-title Synthetic General Ledger Fuzzer
+title Synthetic General Ledger Fuzzer v0.7.0
 color 0B
 
 :: Ensure working directory is the script's root directory
 cd /d "%~dp0"
-
-:: Ensure project root is in PYTHONPATH
 set "PYTHONPATH=%~dp0;%PYTHONPATH%"
 
-:: Autodetect Python executable (.venv, venv, system python, py launcher)
+:: If standalone portable executable is present right here, support zero-setup run
+if exist "%~dp0dist\GL-Fuzzer\GL-Fuzzer.exe" if not exist "%~dp0.venv\Scripts\python.exe" (
+    set "STANDALONE_EXE=%~dp0dist\GL-Fuzzer\GL-Fuzzer.exe"
+)
+
+:: Verify local .venv interpreter and core packages (rejecting WindowsApps stub)
 set "PYTHON_CMD="
 if exist "%~dp0.venv\Scripts\python.exe" (
-    set "PYTHON_CMD=%~dp0.venv\Scripts\python.exe"
-) else if exist "%~dp0venv\Scripts\python.exe" (
-    set "PYTHON_CMD=%~dp0venv\Scripts\python.exe"
-) else (
-    where python >nul 2>nul
+    "%~dp0.venv\Scripts\python.exe" -c "import sys; assert sys.version_info >= (3,10); import tkinter, numpy, pyarrow, polars, pydantic, scipy, rich, typer" >nul 2>nul
     if not errorlevel 1 (
-        set "PYTHON_CMD=python"
-    ) else (
-        where py >nul 2>nul
-        if not errorlevel 1 (
-            set "PYTHON_CMD=py"
+        set "PYTHON_CMD=%~dp0.venv\Scripts\python.exe"
+    )
+)
+
+:: Automatically bootstrap Python 3.12 + dependencies on fresh Windows if missing
+if not defined PYTHON_CMD (
+    if not defined STANDALONE_EXE (
+        echo.
+        echo [GL-Fuzzer v0.7.0] First-run or incomplete runtime detected. Bootstrapping dependencies automatically...
+        powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\bootstrap.ps1"
+        if errorlevel 1 (
+            echo.
+            echo [ERROR] Automatic runtime bootstrap failed. Ensure internet access or bundled wheelhouse\ exists.
+            pause
+            exit /b 1
+        )
+        if exist "%~dp0.venv\Scripts\python.exe" (
+            set "PYTHON_CMD=%~dp0.venv\Scripts\python.exe"
         )
     )
 )
 
-if not defined PYTHON_CMD (
-    echo.
-    echo ===============================================================================
-    echo [ERROR] Python 3.10+ was not found in PATH or a local virtual environment.
-    echo Please install Python 3.10+ from https://www.python.org/downloads/
-    echo Make sure to check "Add python.exe to PATH" during installation.
-    echo ===============================================================================
-    echo.
+if not defined PYTHON_CMD if not defined STANDALONE_EXE (
+    echo [ERROR] Could not initialize GL-Fuzzer runtime environment.
     pause
     exit /b 1
 )
 
-:: Set interactive mode default
+:: Interactive vs CLI mode dispatch
 set "INTERACTIVE_MODE=1"
-
-:: Check direct command-line arguments if provided
 if not "%~1"=="" (
     set "INTERACTIVE_MODE=0"
     if /i "%~1"=="1" goto run_web
@@ -73,27 +77,27 @@ if not "%~1"=="" (
 :menu
 cls
 echo ===============================================================================
-echo              SYNTHETIC GENERAL LEDGER (GL) FUZZER
+echo            SYNTHETIC GENERAL LEDGER (GL) FUZZER v0.7.0
 echo       Double-Entry Accounting Synthesis ^& Calibrated Anomaly Studio
 echo            Made with ^<3 by Atiqul-Akash ^| GitHub: Atiqul-Akash
 echo ===============================================================================
 echo.
 echo Please select how you want to run the application:
 echo.
-echo   [1] Modern Web GUI (Recommended)
-echo       Interactive browser dashboard with live charts, presets, and 1-click downloads
+echo   [1] Modern Web GUI (Recommended - 100%% Offline Browser Dashboard)
+echo       Interactive dashboard with live Canvas charts, presets, and frontiers
 echo.
 echo   [2] Native Windows Desktop GUI
-echo       Offline desktop window (Tkinter) with tabbed workspaces
+echo       Offline desktop window (Tkinter) with 9 tabbed workspaces
 echo.
 echo   [3] Generate Synthetic Dataset (CLI)
 echo       Synthesizes 1,000 entries (Parquet, CSV, SAP BSEG, ACDOCA) with 5%% anomalies
 echo.
 echo   [4] Run SOX-404 Forensic Audit on Generated Dataset
-echo       Runs Benford, DOA split-invoices, and circular round-trip tests
+echo       Runs all 9 automated SOX-404 forensic checks + precision/recall scoring
 echo.
 echo   [5] Run Complete Automated Test Suite (pytest)
-echo       Runs all 291 unit and integration tests
+echo       Verifies full unit and integration test suite
 echo.
 echo   [6] Exit
 echo.
@@ -119,34 +123,59 @@ goto menu
 :run_web
 echo.
 echo Starting Modern Web GUI at http://localhost:8080...
-"%PYTHON_CMD%" -m gl_fuzzer.cli gui
+if defined PYTHON_CMD (
+    "%PYTHON_CMD%" -m gl_fuzzer.cli gui
+) else (
+    "%STANDALONE_EXE%" gui
+)
 goto pause_menu
 
 :run_desktop
 echo.
 echo Starting Native Windows Desktop GUI...
-"%PYTHON_CMD%" -m gl_fuzzer.cli gui --mode desktop
+if defined PYTHON_CMD (
+    "%PYTHON_CMD%" -m gl_fuzzer.cli gui --mode desktop
+) else (
+    "%STANDALONE_EXE%" gui --mode desktop
+)
 goto pause_menu
 
 :run_generate
 echo.
 echo Synthesizing 1,000 journal entries with 5%% anomaly rate into ./output...
-"%PYTHON_CMD%" -m gl_fuzzer.cli generate --count 1000 --anomaly-rate 0.05 --acdoca --out-dir ./output --export-formats parquet,csv,sap
+if defined PYTHON_CMD (
+    "%PYTHON_CMD%" -m gl_fuzzer.cli generate --count 1000 --anomaly-rate 0.05 --acdoca --out-dir ./output --export-formats parquet,csv,sap
+) else (
+    "%STANDALONE_EXE%" generate --count 1000 --anomaly-rate 0.05 --acdoca --out-dir ./output --export-formats parquet,csv,sap
+)
 goto pause_menu
 
 :run_audit
 echo.
 if not exist "output\gl_feed.parquet" (
     echo [NOTICE] Dataset not found in ./output. Generating fresh dataset first...
-    "%PYTHON_CMD%" -m gl_fuzzer.cli generate --count 1000 --anomaly-rate 0.05 --out-dir ./output --export-formats parquet,csv,sap
+    if defined PYTHON_CMD (
+        "%PYTHON_CMD%" -m gl_fuzzer.cli generate --count 1000 --anomaly-rate 0.05 --out-dir ./output --export-formats parquet,csv,sap
+    ) else (
+        "%STANDALONE_EXE%" generate --count 1000 --anomaly-rate 0.05 --out-dir ./output --export-formats parquet,csv,sap
+    )
 )
 echo Running SOX-404 forensic audit screening...
-"%PYTHON_CMD%" -m gl_fuzzer.cli audit-report --dataset ./output/gl_feed.parquet --manifest ./output/ground_truth_manifest.json
+if defined PYTHON_CMD (
+    "%PYTHON_CMD%" -m gl_fuzzer.cli audit-report --dataset ./output/gl_feed.parquet --manifest ./output/ground_truth_manifest.json
+) else (
+    "%STANDALONE_EXE%" audit-report --dataset ./output/gl_feed.parquet --manifest ./output/ground_truth_manifest.json
+)
 goto pause_menu
 
 :run_tests
 echo.
-echo Executing full pytest verification suite (228 tests)...
+if not defined PYTHON_CMD (
+    echo [NOTICE] pytest requires source Python environment. Running bootstrap...
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\bootstrap.ps1"
+    set "PYTHON_CMD=%~dp0.venv\Scripts\python.exe"
+)
+echo Executing full pytest verification suite...
 "%PYTHON_CMD%" -m pytest -v
 goto pause_menu
 
@@ -160,5 +189,5 @@ goto menu
 
 :end
 echo.
-echo Exiting Synthetic General Ledger Fuzzer. Goodbye!
+echo Exiting Synthetic General Ledger Fuzzer v0.7.0. Goodbye!
 endlocal

@@ -24,7 +24,31 @@ class TaxJurisdiction(str, Enum):
     EU_ES = "EU_ES"
     EU_NL = "EU_NL"
     UK = "UK"
+    IN_GST = "IN_GST"
     GLOBAL = "GLOBAL"
+
+    @classmethod
+    def from_code(cls, value: str) -> "TaxJurisdiction":
+        """Resolves a jurisdiction code or common alias (e.g. 'IN' -> IN_GST) safely."""
+        norm = str(value or "").strip().upper()
+        aliases = {
+            "IN": cls.IN_GST,
+            "INDIA": cls.IN_GST,
+            "IN-GST": cls.IN_GST,
+            "GB": cls.UK,
+            "US": cls.US_NATIONAL,
+            "DE": cls.EU_DE,
+            "FR": cls.EU_FR,
+            "IT": cls.EU_IT,
+            "ES": cls.EU_ES,
+            "NL": cls.EU_NL,
+        }
+        if norm in aliases:
+            return aliases[norm]
+        try:
+            return cls(norm)
+        except ValueError:
+            return cls.GLOBAL
 
 
 class TaxExemptionReason(str, Enum):

@@ -18,8 +18,9 @@ import webbrowser
 from typing import Any, Dict, List, Optional
 
 from gl_fuzzer.models.coa import ChartOfAccounts
-from gl_fuzzer.models.journal import Batch, JournalEntry
+from gl_fuzzer.models.journal import Batch, JournalEntry, DocumentType
 from gl_fuzzer.models.manifest import AnomalyRecord, GroundTruthManifest
+from gl_fuzzer.paths import get_app_data_dir, get_asset_path
 from gl_fuzzer.generators.base_engine import BaseSynthesisEngine
 from gl_fuzzer.anomalies.pipeline import AnomalyPipeline
 from gl_fuzzer.anomalies.smurfing import SmurfingMutator
@@ -44,7 +45,7 @@ class GLAppState:
         self.batch: Optional[Batch] = None
         self.manifest: Optional[GroundTruthManifest] = None
         self.anomaly_records: List[AnomalyRecord] = []
-        self.output_dir: Path = Path("./web_gui_output")
+        self.output_dir: Path = get_app_data_dir("web_gui_output")
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self.exported_files: Dict[str, Path] = {}
 
@@ -57,6 +58,9 @@ class GLAppState:
         tax_jurisdiction: Optional[str] = None,
         enable_wht: bool = False,
         enable_subledgers: bool = False,
+        multi_currency: bool = False,
+        seasonality: bool = False,
+        fagl_fcv: bool = False,
     ) -> Dict[str, Any]:
         """Synthesizes a new batch, fuzzes it, verifies invariants, and writes exports."""
         with self._lock:
@@ -65,10 +69,7 @@ class GLAppState:
             tax_eng = None
             if tax_jurisdiction:
                 from gl_fuzzer.tax import TaxLocalizationEngine, TaxJurisdiction
-                try:
-                    jur_enum = TaxJurisdiction(tax_jurisdiction.upper())
-                except ValueError:
-                    jur_enum = TaxJurisdiction.GLOBAL
+                jur_enum = TaxJurisdiction.from_code(tax_jurisdiction)
                 tax_eng = TaxLocalizationEngine(default_jurisdiction=jur_enum)
 
             inv = None
@@ -121,6 +122,42 @@ class GLAppState:
                 for e in self.batch.entries:
                     if e.document_type == DocumentType.KZ:
                         wht_eng.apply_wht_to_payment_entry(e)
+
+            chunk_helper = None
+            if multi_currency or seasonality:
+                from gl_fuzzer.generators.streaming_engine import ChunkedSynthesisEngine
+                chunk_helper = ChunkedSynthesisEngine(
+                    coa=coa,
+                    seed=seed,
+                    multi_currency=bool(multi_currency),
+                    macro_seasonality=bool(seasonality),
+                )
+                chunk_helper._apply_multi_currency_and_seasonality(self.batch.entries)
+
+            if fagl_fcv:
+                from datetime import date as _date
+                from gl_fuzzer.models.currency import ExchangeRateProvider
+                from gl_fuzzer.subledgers.fx_revaluation import ForeignCurrencyValuationEngine
+                fx_prov = getattr(chunk_helper, "fx_provider", None) or ExchangeRateProvider(seed=seed)
+                fcv_eng = ForeignCurrencyValuationEngine(
+                    coa=coa, fx_provider=fx_prov, base_currency="USD", seed=seed
+                )
+                val_date = _date(2026, 12, 31)
+                open_items = fcv_eng.extract_open_foreign_items(self.batch)
+                if open_items:
+                    eval_results = [fcv_eng.evaluate_item(it, val_date) for it in open_items]
+                    adj_entry = fcv_eng.create_revaluation_entry(self.batch.batch_id, eval_results, val_date)
+                    if adj_entry:
+                        self.batch.entries.append(adj_entry)
+                        rev_entry = fcv_eng.create_reversal_entry(adj_entry)
+                        if rev_entry:
+                            self.batch.entries.append(rev_entry)
+                else:
+                    self.batch.entries.extend(
+                        fcv_eng.generate_synthetic_fcv_run(
+                            batch_id=self.batch.batch_id, company_code="1000", post_auto_reversal=True
+                        )
+                    )
 
             # Sort all batch entries chronologically for realistic general ledger posting order
             self.batch.entries.sort(key=lambda e: (e.posting_date, e.entry_time))
@@ -286,10 +323,7 @@ class GLAppState:
             from gl_fuzzer.tax import TaxLocalizationEngine, TaxJurisdiction
             if not self.batch or not self.batch.entries:
                 return {"error": "No dataset generated yet"}
-            try:
-                jur_enum = TaxJurisdiction(jurisdiction.upper())
-            except ValueError:
-                jur_enum = TaxJurisdiction.GLOBAL
+            jur_enum = TaxJurisdiction.from_code(jurisdiction)
             eng = TaxLocalizationEngine(default_jurisdiction=jur_enum)
             res = eng.generate_tax_return(self.batch.entries, jurisdiction=jur_enum, period_str=period)
             return res.model_dump(mode="json")
@@ -322,7 +356,8 @@ class GLAppState:
             findings_count = (
                 screening.get("sybil_duplicates_found", 0)
                 + screening.get("collusions_found", 0)
-                + screening.get("tampered_vendors_found", 0)
+                + screening.get("bank_tamperings_found", 0)
+                + screening.get("policy_drifts_found", 0)
             )
             return {
                 "total_findings": findings_count,
@@ -474,6 +509,292 @@ class GLAppState:
                 "download_url": f"/api/download/{out_filename}",
             }
 
+    def run_remediate_verify(self, rule_name: str = "ZERO_WHT") -> Dict[str, Any]:
+        """Synthesizes a remediation patch and verifies attack blocking in closed-loop sandbox."""
+        with self._lock:
+            from gl_fuzzer.remediation import RemediationAdvisor, HealingLoopRunner
+            patch = RemediationAdvisor.advise_for_finding({
+                "finding_type": rule_name,
+                "description": f"Audit vulnerability detected for {rule_name}",
+            })
+            verif = HealingLoopRunner.verify_patch(patch)
+            return {
+                "patch": patch.model_dump(mode="json"),
+                "verification": verif.model_dump(mode="json"),
+            }
+
+    def run_subledger_assets(
+        self,
+        method: str = "STRAIGHT_LINE",
+        inject_zombie: bool = False,
+    ) -> Dict[str, Any]:
+        """Runs Fixed Asset lifecycle (IAS 16 / IAS 36) and optional Zombie depreciation."""
+        with self._lock:
+            from gl_fuzzer.subledgers.fixed_assets import (
+                AssetClass,
+                AssetComponent,
+                DepreciationMethod,
+                FixedAssetSubledger,
+                ZombieAssetMutator,
+            )
+            sub = FixedAssetSubledger()
+            try:
+                dep_m = DepreciationMethod(method.upper())
+            except ValueError:
+                dep_m = DepreciationMethod.STRAIGHT_LINE
+
+            comps = []
+            if dep_m == DepreciationMethod.COMPONENT:
+                comps = [
+                    AssetComponent(component_id="C1", description="Main Frame", cost=Decimal("80000.00"), useful_life_months=120),
+                    AssetComponent(component_id="C2", description="Control Unit", cost=Decimal("40000.00"), useful_life_months=60, depreciation_method=DepreciationMethod.DOUBLE_DECLINING),
+                ]
+            asset, cap_entry = sub.register_asset(
+                description="CNC Precision Press",
+                cost=Decimal("120000.00"),
+                useful_life_months=60,
+                salvage_value=Decimal("10000.00"),
+                capitalization_date="2026-01-01",
+                asset_class=AssetClass.MACHINERY,
+                depreciation_method=dep_m,
+                total_estimated_units=Decimal("100000") if dep_m == DepreciationMethod.UNITS_OF_PRODUCTION else None,
+                components=comps,
+            )
+            generated = [cap_entry] if cap_entry else []
+            dep_entry = sub.calculate_monthly_depreciation(
+                asset.asset_id,
+                "2026-01-31",
+                units_produced=Decimal("2500") if dep_m == DepreciationMethod.UNITS_OF_PRODUCTION else None,
+            )
+            if dep_entry:
+                generated.append(dep_entry)
+            if inject_zombie and asset:
+                ret_entry = sub.retire_asset(asset.asset_id, Decimal("25000.00"), "2026-06-30")
+                if ret_entry:
+                    generated.append(ret_entry)
+                zom = ZombieAssetMutator.mutate(sub, asset.asset_id, "2026-07-31")
+                if zom:
+                    generated.append(zom)
+
+            return {
+                "asset_id": asset.asset_id if asset else None,
+                "method": dep_m.value,
+                "carrying_value": str(asset.carrying_value) if asset else "0.00",
+                "accumulated_depreciation": str(asset.accumulated_depreciation) if asset else "0.00",
+                "status": asset.status.value if asset else "NONE",
+                "entries_count": len(generated),
+                "all_balanced": all(e.is_balanced for e in generated),
+                "sample_entry_ids": [e.entry_id for e in generated],
+            }
+
+    def run_subledger_treasury(self, inject_breach: bool = False) -> Dict[str, Any]:
+        """Runs IFRS 9 Treasury Debt EIR amortization, IRS swap MTM, and covenant check."""
+        with self._lock:
+            from gl_fuzzer.subledgers.treasury import (
+                CovenantSuppressionMutator,
+                FacilityType,
+                TreasurySubledger,
+            )
+            ts = TreasurySubledger()
+            fac, e_issue = ts.issue_facility(
+                facility_id="FAC-BOND-01",
+                facility_type=FacilityType.CORPORATE_BOND,
+                principal=Decimal("1000000.00"),
+                issuance_price=Decimal("960000.00"),
+                coupon_rate=Decimal("0.055"),
+                tenor_months=60,
+                issuance_date="2026-01-01",
+                maturity_date="2031-01-01",
+                effective_interest_rate=Decimal("0.064"),
+            )
+            e_int = ts.amortize_monthly_interest(fac.facility_id, "2026-01-31")
+            swap = ts.register_interest_rate_swap("IRS-01", Decimal("500000.00"), Decimal("0.045"))
+            e_swap = ts.mark_to_market_swap(swap.swap_id, Decimal("-18500.00"), "2026-01-31", effectiveness_ratio=Decimal("0.92"))
+            cov = ts.evaluate_covenants(
+                total_debt=Decimal("1000000.00"),
+                ebitda=Decimal("220000.00") if inject_breach else Decimal("450000.00"),
+                ebit=Decimal("180000.00") if inject_breach else Decimal("380000.00"),
+                interest_expense=Decimal("64000.00"),
+                total_liabilities=Decimal("1400000.00"),
+                total_equity=Decimal("900000.00"),
+            )
+            vouchers = [v for v in (e_issue, e_int, e_swap) if v is not None]
+            if inject_breach:
+                fraud_e = CovenantSuppressionMutator.mutate(ts, fac.facility_id, Decimal("300000.00"), "2026-03-31")
+                if fraud_e:
+                    vouchers.append(fraud_e)
+            return {
+                "facility_id": fac.facility_id,
+                "carrying_value": str(fac.carrying_value),
+                "leverage_ratio": str(cov.leverage_ratio),
+                "interest_coverage": str(cov.interest_coverage),
+                "is_covenant_compliant": not cov.is_breached,
+                "breached_rules": cov.breach_reasons,
+                "vouchers_generated": len(vouchers),
+                "all_balanced": all(v.is_balanced for v in vouchers),
+            }
+
+    def run_multicore_benchmark(self, entry_count: int = 800) -> Dict[str, Any]:
+        """Benchmarks single-core vs multi-core process pool synthesis throughput."""
+        with self._lock:
+            from gl_fuzzer.generators.parallel_engine import MultiCoreSynthesisEngine
+            eng = MultiCoreSynthesisEngine(max_workers=2, base_seed=42)
+            return eng.benchmark(entry_count=max(50, min(5000, int(entry_count))))
+
+    def run_ml_synthesize(self, samples: int = 30, model_type: str = "gaussian_copula") -> Dict[str, Any]:
+        """Fits Gaussian Copula or Tabular VAE on ledger entries and synthesizes samples."""
+        with self._lock:
+            n_req = max(5, min(200, int(samples)))
+            seed_entries = (self.batch.entries[:100] if self.batch and self.batch.entries else BaseSynthesisEngine(seed=42).generate_batch(target_entry_count=60).entries)
+            if model_type == "tvae":
+                from gl_fuzzer.ml_generative.tvae_engine import TabularVAESynthesizer
+                tvae = TabularVAESynthesizer(seed=42)
+                tvae.fit(epochs=8, batch_size=16)
+                synth = tvae.synthesize_adversarial_vouchers(count=n_req)
+                model_label = "TabularVAESynthesizer"
+            else:
+                from gl_fuzzer.ml_generative.gaussian_copula import GaussianCopulaSynthesizer
+                cop = GaussianCopulaSynthesizer(seed=42)
+                cop.fit(seed_entries)
+                synth = cop.synthesize_journal_entries(count=n_req, perturb_latent=True)
+                model_label = "GaussianCopulaSynthesizer"
+
+            return {
+                "model": model_label,
+                "training_entries": len(seed_entries),
+                "synthesized_count": len(synth),
+                "all_balanced": all(e.is_balanced for e in synth),
+                "sample_preview": [
+                    {
+                        "entry_id": e.entry_id,
+                        "cycle": e.business_cycle,
+                        "amount": f"{e.total_debits:.2f}",
+                        "posting_date": e.posting_date,
+                        "is_anomaly": e.is_anomaly,
+                    }
+                    for e in synth[:5]
+                ],
+            }
+
+    def run_erp_export(self, erp_format: str = "workday") -> Dict[str, Any]:
+        """Exports current ledger entries to Workday, D365, NetSuite, or Oracle Cloud format."""
+        with self._lock:
+            if not self.batch or not self.batch.entries:
+                self.generate(count=100, anomaly_rate=0.05, seed=42)
+            entries = self.batch.entries[:200]
+            fmt = erp_format.strip().lower()
+            erp_dir = self.output_dir / "erp"
+            erp_dir.mkdir(parents=True, exist_ok=True)
+            if fmt == "workday":
+                from gl_fuzzer.exporters.workday_exporter import WorkdayExporter
+                res = WorkdayExporter.export(entries, erp_dir)
+            elif fmt == "d365":
+                from gl_fuzzer.exporters.d365_exporter import D365Exporter
+                res = D365Exporter.export(entries, erp_dir)
+            elif fmt == "netsuite":
+                from gl_fuzzer.exporters.netsuite_exporter import NetSuiteExporter
+                res = NetSuiteExporter.export(entries, erp_dir)
+            else:
+                from gl_fuzzer.exporters.oracle_fc_exporter import OracleFCExporter
+                res = OracleFCExporter.export(entries, erp_dir)
+
+            artifacts = []
+            preview = ""
+            first_download = ""
+            for key, (fpath, digest) in res.items():
+                self.exported_files[fpath.name] = fpath
+                artifacts.append({"key": key, "filename": fpath.name, "sha256": digest, "download_url": f"/api/download/{fpath.name}"})
+                if not first_download:
+                    first_download = f"/api/download/{fpath.name}"
+                    try:
+                        preview = fpath.read_text(encoding="utf-8", errors="replace")[:1400]
+                    except Exception:
+                        preview = "(Binary artifact)"
+
+            return {
+                "erp_format": fmt,
+                "entries_exported": len(entries),
+                "artifacts": artifacts,
+                "download_url": first_download,
+                "preview": preview,
+            }
+
+    def run_dlt_notarize(self, driver: str = "evm") -> Dict[str, Any]:
+        """Computes SHA-256 Merkle tree commitment and executes DLT smart-contract simulation."""
+        with self._lock:
+            if not self.batch or not self.batch.entries:
+                self.generate(count=100, anomaly_rate=0.05, seed=42)
+            sample = self.batch.entries[:32]
+            from gl_fuzzer.dlt.merkle_ledger import MerkleLedger
+            ledger = MerkleLedger(sample)
+            receipt = ledger.generate_triple_entry_receipt(0)
+            proof_valid = MerkleLedger.verify_proof(receipt.entry_leaf_hash, receipt.proof_steps, receipt.root_hash)
+            tree_ok = ledger.verify_entire_ledger()
+
+            extra: Dict[str, Any] = {}
+            if driver == "fabric":
+                from gl_fuzzer.dlt.fabric_driver import FabricLedgerSimulator
+                fab = FabricLedgerSimulator()
+                rwset = fab.simulate_create_voucher("WEB_VCH_01", Decimal("15000.00"))
+                committed = fab.commit_transaction(rwset, enforce_endorsement=True)
+                extra = {"driver": "HyperledgerFabric", "rwset_committed": committed, "channel": fab.channel_id}
+            else:
+                from gl_fuzzer.dlt.evm_driver import EVMSmartContractSimulator
+                evm = EVMSmartContractSimulator()
+                ok = evm.transfer("0xTREASURY_ESCROW", "0xSETTLEMENT_POOL", 1000)
+                extra = {"driver": "EVMSmartContract", "transfer_ok": ok, "settlement_balance": evm.balance_of("0xSETTLEMENT_POOL")}
+
+            return {
+                "merkle_root": ledger.root_hash,
+                "leaves_count": len(sample),
+                "sample_receipt_valid": proof_valid,
+                "entire_tree_verified": tree_ok,
+                "driver_result": extra,
+            }
+
+    def run_document_generate(self, mismatch: str = "NO_MISMATCH", doc_kind: str = "INVOICE_PDF") -> Dict[str, Any]:
+        """Generates synthetic PDF invoice or waybill with optional multimodal fraud mismatch."""
+        with self._lock:
+            from gl_fuzzer.documents import (
+                DocumentMismatchType,
+                FinancialPDFGenerator,
+                MultimodalMismatchInjector,
+            )
+            docs_dir = self.output_dir / "docs"
+            docs_dir.mkdir(parents=True, exist_ok=True)
+            if doc_kind.upper() == "WAYBILL_PDF":
+                out_pdf = docs_dir / "waybill_sample.pdf"
+                res = FinancialPDFGenerator().generate_waybill_pdf(
+                    waybill_number="WB-2026-0042",
+                    so_or_po_ref="SO-2026-1091",
+                    material_number="MAT-1001",
+                    quantity=Decimal("25"),
+                    shipping_date="2026-04-12",
+                    output_file=out_pdf,
+                )
+            else:
+                if not self.batch or not self.batch.entries:
+                    self.generate(count=50, anomaly_rate=0.0, seed=42)
+                entry = self.batch.entries[0].model_copy(deep=True)
+                try:
+                    m_enum = DocumentMismatchType(mismatch.upper())
+                except ValueError:
+                    m_enum = DocumentMismatchType.NO_MISMATCH
+                out_pdf = docs_dir / f"invoice_{m_enum.value.lower()}.pdf"
+                res, _ = MultimodalMismatchInjector(seed=42).generate_invoice_for_entry(
+                    entry=entry, output_pdf_path=out_pdf, mismatch=m_enum
+                )
+            self.exported_files[out_pdf.name] = out_pdf
+            return {
+                "document_type": res.document_type.value,
+                "filename": out_pdf.name,
+                "file_size_bytes": res.file_size_bytes,
+                "is_mismatched": res.is_mismatched,
+                "mismatch_type": res.mismatch_type.value,
+                "mismatch_summary": res.mismatch_summary,
+                "download_url": f"/api/download/{out_pdf.name}",
+            }
+
 
 
 
@@ -491,15 +812,35 @@ class GLWebRequestHandler(http.server.BaseHTTPRequestHandler):
 
         if path in ("/", "/index.html"):
             self._send_html(HTML_DASHBOARD)
+        elif path.startswith("/static/"):
+            static_name = Path(urllib.parse.unquote(path.replace("/static/", "", 1))).name
+            asset_path = get_asset_path(static_name)
+            if static_name.endswith((".css", ".js")) and asset_path.exists():
+                ctype = "text/css; charset=utf-8" if static_name.endswith(".css") else "application/javascript; charset=utf-8"
+                payload = asset_path.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+            else:
+                self.send_error(404, "Static asset not found")
         elif path == "/api/status":
             self._send_json(state.get_summary())
         elif path.startswith("/api/download/"):
-            filename = path.replace("/api/download/", "")
+            raw_name = urllib.parse.unquote(path.replace("/api/download/", "", 1))
+            filename = Path(raw_name).name
             file_path = state.exported_files.get(filename)
             if file_path and file_path.exists():
-                self._send_file(file_path)
-            else:
-                self.send_error(404, f"File {filename} not found")
+                try:
+                    resolved = file_path.resolve()
+                    base_resolved = state.output_dir.resolve()
+                    if base_resolved in resolved.parents or resolved.parent == base_resolved:
+                        self._send_file(resolved)
+                        return
+                except Exception:
+                    pass
+            self.send_error(404, f"File {filename} not found")
         else:
             self.send_error(404, "Not Found")
 
@@ -545,6 +886,9 @@ class GLWebRequestHandler(http.server.BaseHTTPRequestHandler):
                     tax_jurisdiction=payload.get("tax_jurisdiction"),
                     enable_wht=bool(payload.get("enable_wht", False)),
                     enable_subledgers=bool(payload.get("enable_subledgers", False)),
+                    multi_currency=bool(payload.get("multi_currency", False)),
+                    seasonality=bool(payload.get("seasonality", False)),
+                    fagl_fcv=bool(payload.get("fagl_fcv", False)),
                 )
                 self._send_json(summary)
             elif path == "/api/audit":
@@ -593,6 +937,39 @@ class GLWebRequestHandler(http.server.BaseHTTPRequestHandler):
                     anomalies=payload.get("anomalies"),
                 )
                 self._send_json(legacy_res)
+            elif path == "/api/remediate-verify":
+                rem_res = state.run_remediate_verify(rule_name=str(payload.get("rule_name", "ZERO_WHT")))
+                self._send_json(rem_res)
+            elif path == "/api/subledger-assets":
+                fa_res = state.run_subledger_assets(
+                    method=str(payload.get("method", "STRAIGHT_LINE")),
+                    inject_zombie=bool(payload.get("inject_zombie", False)),
+                )
+                self._send_json(fa_res)
+            elif path == "/api/subledger-treasury":
+                tr_res = state.run_subledger_treasury(inject_breach=bool(payload.get("inject_breach", False)))
+                self._send_json(tr_res)
+            elif path == "/api/multicore-benchmark":
+                mc_res = state.run_multicore_benchmark(entry_count=int(payload.get("entry_count", 800)))
+                self._send_json(mc_res)
+            elif path == "/api/ml-generate":
+                ml_res = state.run_ml_synthesize(
+                    samples=int(payload.get("samples", 30)),
+                    model_type=str(payload.get("model_type", "gaussian_copula")),
+                )
+                self._send_json(ml_res)
+            elif path == "/api/erp-export":
+                erp_res = state.run_erp_export(erp_format=str(payload.get("erp_format", "workday")))
+                self._send_json(erp_res)
+            elif path == "/api/dlt-notarize":
+                dlt_res = state.run_dlt_notarize(driver=str(payload.get("driver", "evm")))
+                self._send_json(dlt_res)
+            elif path == "/api/documents":
+                doc_res = state.run_document_generate(
+                    mismatch=str(payload.get("mismatch", "NO_MISMATCH")),
+                    doc_kind=str(payload.get("doc_kind", "INVOICE_PDF")),
+                )
+                self._send_json(doc_res)
             else:
                 self.send_error(404, "Unknown API endpoint")
 
@@ -637,7 +1014,7 @@ class ThreadedTCPServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
     allow_reuse_address = True
 
 
-def start_web_gui(port: int = 8080, open_browser: bool = True):
+def start_web_gui(port: int = 8080, open_browser: bool = True, host: str = ""):
     """Starts the local web GUI server and opens browser."""
     # Pre-generate a 500 entry sample so the dashboard opens pre-populated
     if not state.batch:
@@ -645,9 +1022,10 @@ def start_web_gui(port: int = 8080, open_browser: bool = True):
 
     httpd = None
     original_port = port
+    bind_host = host or ""
     for p in range(original_port, original_port + 10):
         try:
-            httpd = ThreadedTCPServer(("", p), GLWebRequestHandler)
+            httpd = ThreadedTCPServer((bind_host, p), GLWebRequestHandler)
             port = p
             break
         except OSError:
@@ -656,8 +1034,9 @@ def start_web_gui(port: int = 8080, open_browser: bool = True):
     if httpd is None:
         raise OSError(f"Could not bind to any port in range {original_port}-{original_port + 9}")
 
-    url = f"http://localhost:{port}"
-    print(f"\n[GL Fuzzer Web GUI] Serving at {url}")
+    display_host = host if host and host not in ("0.0.0.0", "") else "localhost"
+    url = f"http://{display_host}:{port}"
+    print(f"\n[GL Fuzzer Web GUI v0.7.0] Serving at {url} (100% offline-capable)")
     print("Press Ctrl+C in terminal to stop server.\n")
 
     if open_browser:
@@ -675,14 +1054,10 @@ HTML_DASHBOARD = r"""<!DOCTYPE html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Synthetic General Ledger Fuzzer — Studio</title>
-  <!-- Tailwind CSS & Chart.js -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-    .tab-active { border-bottom: 3px solid #2563eb; color: #2563eb; font-weight: 600; }
-  </style>
+  <title>Synthetic General Ledger Fuzzer v0.7.0 — Studio</title>
+  <!-- 100% Offline Bundled CSS & Canvas Chart Engine -->
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/charts.js"></script>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen">
 
@@ -694,8 +1069,8 @@ HTML_DASHBOARD = r"""<!DOCTYPE html>
           GL
         </div>
         <div>
-          <h1 class="text-lg font-bold text-slate-900 leading-tight">Synthetic General Ledger Fuzzer</h1>
-          <p class="text-xs text-slate-500 font-medium">Double-Entry Synthesis • Calibrated Micro-Anomalies • Made with ❤️ by <a href="https://github.com/Atiqul-Akash" target="_blank" class="text-blue-600 hover:underline font-semibold">Atiqul-Akash</a></p>
+          <h1 class="text-lg font-bold text-slate-900 leading-tight">Synthetic General Ledger Fuzzer <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 ml-1">v0.7.0</span></h1>
+          <p class="text-xs text-slate-500 font-medium">Double-Entry Synthesis • Calibrated Micro-Anomalies • Offline Studio • By <a href="https://github.com/Atiqul-Akash" target="_blank" class="text-blue-600 hover:underline font-semibold">Atiqul-Akash</a></p>
         </div>
       </div>
       <div class="flex items-center space-x-3">
@@ -821,6 +1196,31 @@ HTML_DASHBOARD = r"""<!DOCTYPE html>
         </div>
       </div>
 
+      <!-- Enterprise Localization & Multi-Currency Controls -->
+      <div class="mt-5 pt-4 border-t border-slate-100">
+        <label class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3 block">Enterprise Engines &amp; Tax Localization</label>
+        <div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs items-center">
+          <div>
+            <select id="tax-jur" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs">
+              <option value="">No Statutory Tax</option>
+              <option value="GLOBAL">Global VAT/GST (6%)</option>
+              <option value="US_CA">US California (8.68%)</option>
+              <option value="US_NY">US New York</option>
+              <option value="US_TX">US Texas</option>
+              <option value="EU_DE">Germany VAT (19%)</option>
+              <option value="EU_FR">France VAT (20%)</option>
+              <option value="UK">UK VAT (20%)</option>
+              <option value="IN_GST">India GST (18%)</option>
+            </select>
+          </div>
+          <label class="flex items-center p-2 bg-slate-50 rounded-lg border border-slate-200 cursor-pointer"><input type="checkbox" id="ent-wht" class="mr-2"> <span>Withholding Tax</span></label>
+          <label class="flex items-center p-2 bg-slate-50 rounded-lg border border-slate-200 cursor-pointer"><input type="checkbox" id="ent-subledgers" class="mr-2"> <span>3-Way Match &amp; Inv</span></label>
+          <label class="flex items-center p-2 bg-slate-50 rounded-lg border border-slate-200 cursor-pointer"><input type="checkbox" id="ent-mc" class="mr-2"> <span>Multi-Currency (13FX)</span></label>
+          <label class="flex items-center p-2 bg-slate-50 rounded-lg border border-slate-200 cursor-pointer"><input type="checkbox" id="ent-season" class="mr-2"> <span>Macro Seasonality</span></label>
+          <label class="flex items-center p-2 bg-slate-50 rounded-lg border border-slate-200 cursor-pointer"><input type="checkbox" id="ent-fcv" class="mr-2"> <span>FAGL_FCV Reval</span></label>
+        </div>
+      </div>
+
       <!-- Action Button -->
       <div class="mt-6 flex items-center justify-end space-x-3">
         <button id="generate-btn" onclick="triggerGenerate()" class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl shadow-md transition flex items-center">
@@ -871,16 +1271,22 @@ HTML_DASHBOARD = r"""<!DOCTYPE html>
           Transaction Explorer
         </button>
         <button id="tab-btn-audit" onclick="switchTab('audit')" class="py-4 text-sm font-medium text-slate-500 hover:text-slate-700 whitespace-nowrap">
-          SOX 404 Forensic Screening
+          SOX 404 &amp; Tax Return
+        </button>
+        <button id="tab-btn-adversarial" onclick="switchTab('adversarial')" class="py-4 text-sm font-medium text-slate-500 hover:text-slate-700 whitespace-nowrap">
+          Adversarial, APT &amp; Healing
+        </button>
+        <button id="tab-btn-frontiers" onclick="switchTab('frontiers')" class="py-4 text-sm font-medium text-slate-500 hover:text-slate-700 whitespace-nowrap">
+          Subledgers &amp; Frontiers
         </button>
         <button id="tab-btn-agent" onclick="switchTab('agent')" class="py-4 text-sm font-medium text-slate-500 hover:text-slate-700 whitespace-nowrap">
           LLM Fraud Agents Studio
         </button>
         <button id="tab-btn-legacy" onclick="switchTab('legacy')" class="py-4 text-sm font-medium text-slate-500 hover:text-slate-700 whitespace-nowrap">
-          Legacy Mainframe & EDI
+          Legacy Mainframe &amp; EDI
         </button>
         <button id="tab-btn-export" onclick="switchTab('export')" class="py-4 text-sm font-medium text-slate-500 hover:text-slate-700 whitespace-nowrap">
-          Downloads & Artifacts
+          Downloads &amp; Artifacts
         </button>
       </div>
 
@@ -1008,6 +1414,158 @@ HTML_DASHBOARD = r"""<!DOCTYPE html>
             <div id="ic-list" class="text-xs text-slate-700 space-y-1.5 max-h-36 overflow-y-auto"></div>
           </div>
         </div>
+
+        <!-- Statutory Tax Return Sub-Card -->
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+            <div>
+              <h5 class="text-xs font-bold text-slate-900">Periodic Statutory Tax Return Reconciler</h5>
+              <p class="text-[11px] text-slate-500">Computes Output VAT/Sales Tax, Input Credits, and Net Tax Payable on current dataset.</p>
+            </div>
+            <div class="flex items-center space-x-2 text-xs">
+              <select id="tax-rep-jur" class="bg-white border border-slate-300 rounded-lg px-2 py-1.5">
+                <option value="EU_DE">EU_DE</option>
+                <option value="US_CA">US_CA</option>
+                <option value="UK">UK</option>
+                <option value="IN_GST">IN_GST</option>
+                <option value="GLOBAL">GLOBAL</option>
+              </select>
+              <input type="text" id="tax-rep-period" value="2026-Q1" class="bg-white border border-slate-300 rounded-lg px-2 py-1.5 w-24">
+              <button onclick="runTaxReport()" class="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white font-semibold rounded-lg">Compute Return</button>
+            </div>
+          </div>
+          <pre id="tax-rep-output" class="bg-white border border-slate-200 rounded-xl p-3 text-[11px] font-mono text-slate-700">Click "Compute Return" after enabling Tax Localization in controls.</pre>
+        </div>
+      </div>
+
+      <!-- Tab Content: Adversarial Security, APT, MDM & Healing -->
+      <div id="tab-content-adversarial" class="p-6 hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Adaptive Fuzzing Feedback Loop -->
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+            <div class="flex justify-between items-center">
+              <h5 class="text-xs font-bold text-slate-900">Coverage-Guided Security Fuzzing Loop</h5>
+              <div class="flex items-center space-x-2 text-xs">
+                <select id="fuzz-target" class="bg-white border border-slate-300 rounded-lg px-2 py-1">
+                  <option value="mock">Mock SAP App</option>
+                  <option value="sqlite">SQLite ACID Target</option>
+                </select>
+                <input type="number" id="fuzz-iters" value="3" min="1" max="20" class="w-14 bg-white border border-slate-300 rounded-lg px-2 py-1">
+                <button onclick="runFuzzLoop()" class="px-3 py-1 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg">Run Fuzzer</button>
+              </div>
+            </div>
+            <pre id="fuzz-output" class="bg-slate-950 text-emerald-400 rounded-xl p-3 text-[11px] font-mono max-h-60 overflow-y-auto">Ready to probe ERP enforcement targets.</pre>
+          </div>
+
+          <!-- Multi-Quarter APT Campaign -->
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+            <div class="flex justify-between items-center">
+              <h5 class="text-xs font-bold text-slate-900">APT Financial Narrative Orchestrator</h5>
+              <div class="flex items-center space-x-2 text-xs">
+                <select id="apt-type" class="bg-white border border-slate-300 rounded-lg px-2 py-1 max-w-xs">
+                  <option value="INVENTORY_MAP_CREEP_AND_OBSOLESCENCE">Inventory MAP Creep</option>
+                  <option value="ENRON_SPV_ROUND_TRIPPING">SPV Round-Tripping</option>
+                  <option value="EXECUTIVE_DOA_SMURFING_WITH_KICKBACK">DOA Smurfing &amp; Kickback</option>
+                </select>
+                <button onclick="runAptCampaign()" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg">Orchestrate</button>
+              </div>
+            </div>
+            <pre id="apt-output" class="bg-slate-950 text-amber-300 rounded-xl p-3 text-[11px] font-mono max-h-60 overflow-y-auto">Select a multi-stage campaign to simulate.</pre>
+          </div>
+
+          <!-- MDM Audit -->
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+            <div class="flex justify-between items-center">
+              <h5 class="text-xs font-bold text-slate-900">Master Data Fraud &amp; Policy Drift Audit</h5>
+              <button onclick="runMdmAudit()" class="px-3 py-1 bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold rounded-lg">Screen Vendors &amp; Employees</button>
+            </div>
+            <pre id="mdm-output" class="bg-white border border-slate-200 rounded-xl p-3 text-[11px] font-mono text-slate-800 max-h-60 overflow-y-auto">Click to inject Sybil clones, pre-payment bank tampering, collusion, and policy drift.</pre>
+          </div>
+
+          <!-- Closed-Loop Remediation -->
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+            <div class="flex justify-between items-center">
+              <h5 class="text-xs font-bold text-slate-900">Remediation Oracle &amp; SQL/BAdI Healing Loop</h5>
+              <div class="flex items-center space-x-2 text-xs">
+                <select id="rem-rule" class="bg-white border border-slate-300 rounded-lg px-2 py-1">
+                  <option value="TAX_EVASION_ZERO_WHT">Zero-WHT Evasion</option>
+                  <option value="PHANTOM_PO_THREE_WAY_BYPASS">Phantom PO 3-Way Match</option>
+                  <option value="INVENTORY_SHRINKAGE_CONCEALMENT">Inventory Shrinkage SQL</option>
+                  <option value="SQL_INJECTION">SQL Injection Param Binding</option>
+                </select>
+                <button onclick="runRemediateVerify()" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg">Synthesize &amp; Verify</button>
+              </div>
+            </div>
+            <pre id="rem-output" class="bg-slate-950 text-slate-100 rounded-xl p-3 text-[11px] font-mono max-h-60 overflow-y-auto">Synthesizes ERP/SQL control patches and verifies against live sandbox.</pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab Content: Subledgers & Frontiers -->
+      <div id="tab-content-frontiers" class="p-6 hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Fixed Assets & Treasury -->
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+            <div class="flex justify-between items-center">
+              <h5 class="text-xs font-bold text-slate-900">Fixed Assets (IAS 16/36) &amp; Treasury (IFRS 9)</h5>
+              <div class="flex space-x-2 text-xs">
+                <button onclick="runAssetsSubledger()" class="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg">Run Fixed Assets</button>
+                <button onclick="runTreasurySubledger()" class="px-3 py-1 bg-cyan-600 hover:bg-cyan-700 text-white font-semibold rounded-lg">Run Treasury EIR</button>
+              </div>
+            </div>
+            <pre id="subledger-output" class="bg-white border border-slate-200 rounded-xl p-3 text-[11px] font-mono text-slate-800 max-h-60 overflow-y-auto">Run Fixed Asset depreciation/zombie checks or Debt EIR &amp; Swap MTM covenants.</pre>
+          </div>
+
+          <!-- ML Synthesis & Multi-Core -->
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+            <div class="flex justify-between items-center">
+              <h5 class="text-xs font-bold text-slate-900">ML Copula / TVAE &amp; Multi-Core Scaling</h5>
+              <div class="flex space-x-2 text-xs">
+                <button onclick="runMlSynth('gaussian_copula')" class="px-3 py-1 bg-purple-600 hover:bg-purple-500 text-white font-semibold rounded-lg">Gaussian Copula</button>
+                <button onclick="runMlSynth('tvae')" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg">TVAE Latent</button>
+                <button onclick="runMultiCoreBench()" class="px-3 py-1 bg-slate-800 text-white font-semibold rounded-lg">Multi-Core Bench</button>
+              </div>
+            </div>
+            <pre id="ml-output" class="bg-white border border-slate-200 rounded-xl p-3 text-[11px] font-mono text-slate-800 max-h-60 overflow-y-auto">Train and sample synthetic journals or benchmark multiprocessing speedup.</pre>
+          </div>
+
+          <!-- Multi-ERP Exporters & DLT Merkle -->
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+            <div class="flex justify-between items-center">
+              <h5 class="text-xs font-bold text-slate-900">Multi-ERP Formats &amp; DLT Triple-Entry Merkle</h5>
+              <div class="flex items-center space-x-2 text-xs">
+                <select id="erp-fmt" class="bg-white border border-slate-300 rounded-lg px-2 py-1">
+                  <option value="workday">Workday EIB XML</option>
+                  <option value="d365">MS Dynamics 365 JSON</option>
+                  <option value="netsuite">Oracle NetSuite CSV</option>
+                  <option value="oracle_fc">Oracle Fusion FBDI</option>
+                </select>
+                <button onclick="runErpExport()" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg">Export</button>
+                <button onclick="runDltNotarize()" class="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-lg">DLT Notarize</button>
+              </div>
+            </div>
+            <pre id="erp-dlt-output" class="bg-slate-950 text-emerald-400 rounded-xl p-3 text-[11px] font-mono max-h-60 overflow-y-auto">Export Workday/D365/NetSuite/Oracle payloads or anchor Merkle root.</pre>
+          </div>
+
+          <!-- Multimodal PDF Invoice & Waybill Generator -->
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+            <div class="flex justify-between items-center">
+              <h5 class="text-xs font-bold text-slate-900">Multimodal PDF Invoices &amp; Waybills</h5>
+              <div class="flex items-center space-x-2 text-xs">
+                <select id="doc-mismatch" class="bg-white border border-slate-300 rounded-lg px-2 py-1">
+                  <option value="NO_MISMATCH">Clean Matching Invoice</option>
+                  <option value="OCR_AMOUNT_MISMATCH">OCR Amount Mismatch</option>
+                  <option value="IBAN_MISMATCH">Wire Diversion / IBAN</option>
+                  <option value="GHOST_LINE_ITEM">Ghost Line Item</option>
+                  <option value="POST_DATED_SIGNATURE">Post-Dated Approval</option>
+                </select>
+                <button onclick="runDocGenerate('INVOICE_PDF')" class="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg">Build PDF</button>
+                <button onclick="runDocGenerate('WAYBILL_PDF')" class="px-3 py-1 bg-teal-600 hover:bg-teal-700 text-white font-semibold rounded-lg">Waybill</button>
+              </div>
+            </div>
+            <div id="doc-output" class="bg-white border border-slate-200 rounded-xl p-3 text-xs text-slate-700">Generate pure-Python PDF 1.4 documents synchronized or mismatched against active GL vouchers.</div>
+          </div>
+        </div>
       </div>
 
       <!-- Tab Content 3: Downloads & Artifacts -->
@@ -1072,7 +1630,7 @@ HTML_DASHBOARD = r"""<!DOCTYPE html>
                 ACDOCA
               </div>
               <h5 class="text-xs font-bold text-slate-900">SAP S/4HANA Universal Journal</h5>
-              <p class="text-[11px] text-slate-500 mt-1">50+ column enterprise schema (RLDNR, RBUKRS, GJAHR, BELNR, DOCLN, RACCT, WSL, TSL, KSL).</p>
+              <p class="text-[11px] text-slate-500 mt-1">44-column enterprise schema (RLDNR, RBUKRS, GJAHR, BELNR, DOCLN, RACCT, WSL, HSL, KSL).</p>
             </div>
             <div class="mt-4 flex space-x-2">
               <a href="/api/download/acdoca_feed.parquet" class="flex-1 text-center px-2 py-2 bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-semibold rounded-xl transition">
@@ -1314,6 +1872,12 @@ HTML_DASHBOARD = r"""<!DOCTYPE html>
         count: parseInt(document.getElementById('count-slider').value),
         anomaly_rate: parseFloat(document.getElementById('rate-slider').value) / 100.0,
         seed: parseInt(document.getElementById('seed-input').value) || 42,
+        tax_jurisdiction: document.getElementById('tax-jur').value || null,
+        enable_wht: document.getElementById('ent-wht').checked,
+        enable_subledgers: document.getElementById('ent-subledgers').checked,
+        multi_currency: document.getElementById('ent-mc').checked,
+        seasonality: document.getElementById('ent-season').checked,
+        fagl_fcv: document.getElementById('ent-fcv').checked,
         enabled_anomalies: {
           smurfing: document.getElementById('anom-smurfing').checked,
           ghost: document.getElementById('anom-ghost').checked,
@@ -1472,7 +2036,7 @@ HTML_DASHBOARD = r"""<!DOCTYPE html>
     }
 
     function switchTab(tabId) {
-      ['tx', 'audit', 'agent', 'legacy', 'export'].forEach(t => {
+      ['tx', 'audit', 'adversarial', 'frontiers', 'agent', 'legacy', 'export'].forEach(t => {
         const btn = document.getElementById('tab-btn-' + t);
         const panel = document.getElementById('tab-content-' + t);
         if (btn) btn.className = "py-4 text-sm font-medium text-slate-500 hover:text-slate-700 whitespace-nowrap";
@@ -1487,6 +2051,125 @@ HTML_DASHBOARD = r"""<!DOCTYPE html>
       if (tabId === 'audit') {
         triggerAudit();
       }
+    }
+
+    async function runTaxReport() {
+      const jur = document.getElementById('tax-rep-jur').value;
+      const period = document.getElementById('tax-rep-period').value;
+      const out = document.getElementById('tax-rep-output');
+      const res = await fetch('/api/tax-report', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ jurisdiction: jur, period })
+      });
+      out.innerText = JSON.stringify(await res.json(), null, 2);
+    }
+
+    async function runFuzzLoop() {
+      const target = document.getElementById('fuzz-target').value;
+      const iterations = parseInt(document.getElementById('fuzz-iters').value) || 3;
+      const out = document.getElementById('fuzz-output');
+      out.innerText = 'Running adaptive fuzzer...';
+      const res = await fetch('/api/fuzz-loop', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ target, iterations, count: 40 })
+      });
+      out.innerText = JSON.stringify(await res.json(), null, 2);
+    }
+
+    async function runAptCampaign() {
+      const campaign_type = document.getElementById('apt-type').value;
+      const out = document.getElementById('apt-output');
+      const res = await fetch('/api/campaign', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ campaign_type, seed: 42 })
+      });
+      out.innerText = JSON.stringify(await res.json(), null, 2);
+    }
+
+    async function runMdmAudit() {
+      const out = document.getElementById('mdm-output');
+      const res = await fetch('/api/mdm-audit', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ seed: 42, inject_anomalies: true })
+      });
+      out.innerText = JSON.stringify(await res.json(), null, 2);
+    }
+
+    async function runRemediateVerify() {
+      const rule_name = document.getElementById('rem-rule').value;
+      const out = document.getElementById('rem-output');
+      const res = await fetch('/api/remediate-verify', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ rule_name })
+      });
+      out.innerText = JSON.stringify(await res.json(), null, 2);
+    }
+
+    async function runAssetsSubledger() {
+      const out = document.getElementById('subledger-output');
+      const res = await fetch('/api/subledger-assets', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ method: 'COMPONENT', inject_zombie: true })
+      });
+      out.innerText = JSON.stringify(await res.json(), null, 2);
+    }
+
+    async function runTreasurySubledger() {
+      const out = document.getElementById('subledger-output');
+      const res = await fetch('/api/subledger-treasury', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ inject_breach: true })
+      });
+      out.innerText = JSON.stringify(await res.json(), null, 2);
+    }
+
+    async function runMlSynth(model_type) {
+      const out = document.getElementById('ml-output');
+      const res = await fetch('/api/ml-generate', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ model_type, samples: 25 })
+      });
+      out.innerText = JSON.stringify(await res.json(), null, 2);
+    }
+
+    async function runMultiCoreBench() {
+      const out = document.getElementById('ml-output');
+      out.innerText = 'Benchmarking worker pool...';
+      const res = await fetch('/api/multicore-benchmark', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ entry_count: 600 })
+      });
+      out.innerText = JSON.stringify(await res.json(), null, 2);
+    }
+
+    async function runErpExport() {
+      const erp_format = document.getElementById('erp-fmt').value;
+      const out = document.getElementById('erp-dlt-output');
+      const res = await fetch('/api/erp-export', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ erp_format })
+      });
+      out.innerText = JSON.stringify(await res.json(), null, 2);
+    }
+
+    async function runDltNotarize() {
+      const out = document.getElementById('erp-dlt-output');
+      const res = await fetch('/api/dlt-notarize', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ driver: 'evm' })
+      });
+      out.innerText = JSON.stringify(await res.json(), null, 2);
+    }
+
+    async function runDocGenerate(doc_kind) {
+      const mismatch = document.getElementById('doc-mismatch').value;
+      const out = document.getElementById('doc-output');
+      const res = await fetch('/api/documents', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ doc_kind, mismatch })
+      });
+      const data = await res.json();
+      out.innerHTML = `<div class="space-y-1"><div><strong>${escapeHtml(data.document_type)}</strong>: ${escapeHtml(data.mismatch_summary)}</div><div>Size: ${escapeHtml(data.file_size_bytes)} bytes — <a href="${escapeHtml(data.download_url)}" class="text-blue-600 hover:underline font-semibold">Download ${escapeHtml(data.filename)}</a></div></div>`;
     }
 
     async function generateAgentDialogue() {
@@ -1513,10 +2196,10 @@ HTML_DASHBOARD = r"""<!DOCTYPE html>
         box.innerHTML = `
           <div class="flex justify-between items-center pb-3 border-b border-slate-700 text-xs text-slate-300">
             <div>
-              <span class="font-bold text-white">${data.subject}</span>
-              <span class="text-slate-400 ml-2">ID: ${data.thread_id}</span>
+              <span class="font-bold text-white">${escapeHtml(data.subject)}</span>
+              <span class="text-slate-400 ml-2">ID: ${escapeHtml(data.thread_id)}</span>
             </div>
-            <a href="${data.eml_download}" class="px-3 py-1 bg-purple-600 hover:bg-purple-500 text-white rounded text-xs font-semibold">
+            <a href="${escapeHtml(data.eml_download)}" class="px-3 py-1 bg-purple-600 hover:bg-purple-500 text-white rounded text-xs font-semibold">
               Download .EML Chain
             </a>
           </div>
@@ -1526,7 +2209,7 @@ HTML_DASHBOARD = r"""<!DOCTYPE html>
           const isAgent = t.speaker_role === 'FRAUD_AGENT';
           const cardBg = isAgent ? 'bg-purple-950/60 border-purple-800/80' : 'bg-slate-800/80 border-slate-700';
           const badge = t.persuasion_tactic 
-            ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">${t.persuasion_tactic}</span>`
+            ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">${escapeHtml(t.persuasion_tactic)}</span>`
             : `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-700 text-slate-300">OBJECTION</span>`;
           const resolvedBadge = t.objection_resolved ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/20 text-emerald-400 ml-1">RESOLVED</span>` : '';
 
@@ -1534,16 +2217,16 @@ HTML_DASHBOARD = r"""<!DOCTYPE html>
           turnCard.className = `p-4 rounded-xl border ${cardBg} space-y-2 text-xs`;
           turnCard.innerHTML = `
             <div class="flex justify-between items-center">
-              <span class="font-bold text-slate-200">Turn ${t.turn_index}: ${t.speaker_name} <span class="font-normal text-slate-400">(${t.speaker_role})</span></span>
+              <span class="font-bold text-slate-200">Turn ${escapeHtml(t.turn_index)}: ${escapeHtml(t.speaker_name)} <span class="font-normal text-slate-400">(${escapeHtml(t.speaker_role)})</span></span>
               <div>${badge}${resolvedBadge}</div>
             </div>
-            <div class="text-slate-300 whitespace-pre-wrap leading-relaxed">${t.message_body}</div>
+            <div class="text-slate-300 whitespace-pre-wrap leading-relaxed">${escapeHtml(t.message_body)}</div>
           `;
           box.appendChild(turnCard);
         });
 
       } catch (err) {
-        box.innerHTML = `<p class="text-red-400 text-xs">Failed to generate agent dialogue: ${err}</p>`;
+        box.innerHTML = `<p class="text-red-400 text-xs">Failed to generate agent dialogue: ${escapeHtml(err)}</p>`;
       } finally {
         btn.disabled = false;
         spinner.classList.add('hidden');
@@ -1664,7 +2347,7 @@ HTML_DASHBOARD = r"""<!DOCTYPE html>
       doa.clusters.forEach(c => {
         const item = document.createElement('div');
         item.className = "p-2 bg-white rounded-lg border border-slate-200 text-xs";
-        item.innerHTML = `<strong>${c.vendor}</strong>: ${c.cluster_size} invoices totaling $${c.total_amount} just below $${doa.threshold_checked} DOA limit`;
+        item.innerHTML = `<strong>${escapeHtml(c.vendor)}</strong>: ${escapeHtml(c.cluster_size)} invoices totaling $${escapeHtml(c.total_amount)} just below $${escapeHtml(doa.threshold_checked)} DOA limit`;
         doaList.appendChild(item);
       });
 

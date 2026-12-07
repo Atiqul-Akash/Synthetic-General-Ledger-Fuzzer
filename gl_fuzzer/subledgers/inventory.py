@@ -17,6 +17,12 @@ class CostingMethod(str, Enum):
     FIFO = "FIFO"
 
 
+class FIFOLayer(BaseModel):
+    """Represents a lot layer for FIFO inventory valuation."""
+    quantity: Decimal
+    unit_price: Decimal
+
+
 class MaterialMasterItem(BaseModel):
     """Represents an active material SKU in the enterprise material master catalogue."""
     material_number: str = Field(..., description="Unique material identifier (MATNR, e.g. 'MAT-1001')")
@@ -27,6 +33,7 @@ class MaterialMasterItem(BaseModel):
     safety_stock_qty: int = Field(default=100, description="Minimum safety stock threshold")
     reorder_point_qty: int = Field(default=250, description="Replenishment trigger point")
     costing_method: CostingMethod = Field(default=CostingMethod.MOVING_AVERAGE)
+    fifo_layers: List[FIFOLayer] = Field(default_factory=list)
 
 
 class BinLocation(BaseModel):
@@ -104,14 +111,17 @@ class WarehouseInventory:
         current_total_qty = self.get_total_quantity_on_hand(material_number)
         current_map = mat.moving_avg_price
 
-        # Recalculate Moving Average Price: (old_total_val + new_val) / (old_qty + new_qty)
-        if current_total_qty + qty_dec > Decimal("0.00"):
+        # Recalculate Moving Average Price only for non-STANDARD_COST materials
+        if mat.costing_method != CostingMethod.STANDARD_COST and current_total_qty + qty_dec > Decimal("0.00"):
             old_valuation = current_total_qty * current_map
             new_valuation = qty_dec * cost_dec
             new_map = ((old_valuation + new_valuation) / (current_total_qty + qty_dec)).quantize(
                 Decimal("0.01"), rounding=ROUND_HALF_UP
             )
             mat.moving_avg_price = new_map
+
+        if qty_dec > Decimal("0.00"):
+            mat.fifo_layers.append(FIFOLayer(quantity=qty_dec, unit_price=cost_dec))
 
         bin_loc.qty_on_hand += qty_dec
         total_val = (qty_dec * cost_dec).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -152,15 +162,28 @@ class WarehouseInventory:
             )
 
         # Respect configured costing method for COGS valuation
-        costing_method = getattr(mat, "costing_method", "MAP")
-        if costing_method == "STANDARD_COST" and mat.standard_price and mat.standard_price > Decimal("0"):
+        costing_method = getattr(mat, "costing_method", CostingMethod.MOVING_AVERAGE)
+        if costing_method == CostingMethod.STANDARD_COST and mat.standard_price and mat.standard_price > Decimal("0"):
             unit_cost = mat.standard_price
-        elif costing_method == "FIFO" and getattr(mat, "fifo_layers", None):
-            # Use the price of the oldest FIFO layer
-            unit_cost = mat.fifo_layers[0].unit_price if mat.fifo_layers else mat.moving_avg_price
+            total_val = (qty_dec * unit_cost).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        elif costing_method == CostingMethod.FIFO and mat.fifo_layers:
+            remaining = qty_dec
+            accumulated_val = Decimal("0.00")
+            while remaining > Decimal("0.00") and mat.fifo_layers:
+                layer = mat.fifo_layers[0]
+                take = min(remaining, layer.quantity)
+                accumulated_val += take * layer.unit_price
+                layer.quantity -= take
+                remaining -= take
+                if layer.quantity <= Decimal("0.00"):
+                    mat.fifo_layers.pop(0)
+            if remaining > Decimal("0.00"):
+                accumulated_val += remaining * mat.moving_avg_price
+            total_val = accumulated_val.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            unit_cost = (total_val / qty_dec).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) if qty_dec > Decimal("0") else mat.moving_avg_price
         else:
             unit_cost = mat.moving_avg_price
-        total_val = (qty_dec * unit_cost).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            total_val = (qty_dec * unit_cost).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
         m = StockMovement(
             movement_id=f"MVT_{uuid.uuid4().hex[:8].upper()}",

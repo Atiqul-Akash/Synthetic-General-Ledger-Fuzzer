@@ -218,32 +218,35 @@ class ThreeWayMatchingEngine:
         excess_qty = max(Decimal("0"), inv_qty_dec - (gr.received_qty if gr else Decimal("0")))
         qty_variance_delta = (excess_qty * inv_price_dec).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
-        lines = [
-            # Leg 1: Clear GR/IR Account at standard PO expected cost
-            LineItem(
-                line_id=f"{doc_num}_1",
-                entry_id=doc_num,
-                line_number=1,
-                account_code="21150",
-                account_name="GR/IR Subledger Bridge Clearing",
-                debit_credit=DebitCredit.DEBIT,
-                amount=gr_clearing_amount,
-                posting_key="86",
-                vendor_id=po.vendor_id,
-                material_number=po.material_number,
-                line_text=f"GR/IR Clear for PO {po.po_number}",
+        lines: List[LineItem] = []
+
+        # Leg 1: Clear GR/IR Account at standard PO expected cost (omit on phantom invoices where clearing is 0)
+        if gr_clearing_amount > Decimal("0.00"):
+            lines.append(
+                LineItem(
+                    line_id=f"{doc_num}_1",
+                    entry_id=doc_num,
+                    line_number=len(lines) + 1,
+                    account_code="21150",
+                    account_name="GR/IR Subledger Bridge Clearing",
+                    debit_credit=DebitCredit.DEBIT,
+                    amount=gr_clearing_amount,
+                    posting_key="86",
+                    vendor_id=po.vendor_id,
+                    material_number=po.material_number,
+                    line_text=f"GR/IR Clear for PO {po.po_number}",
+                )
             )
-        ]
 
         # Leg 2a: Price Variance (PPV) — unit price difference on matched qty
-        PRICE_TOLERANCE = Decimal("0.01")
+        PRICE_TOLERANCE = Decimal("0.00")
         if abs(ppv_delta) > PRICE_TOLERANCE:
             if ppv_delta > Decimal("0.00"):
                 lines.append(
                     LineItem(
                         line_id=f"{doc_num}_2a",
                         entry_id=doc_num,
-                        line_number=2,
+                        line_number=len(lines) + 1,
                         account_code="52100",
                         account_name="Purchase Price Variance - Materials",
                         debit_credit=DebitCredit.DEBIT,
@@ -259,7 +262,7 @@ class ThreeWayMatchingEngine:
                     LineItem(
                         line_id=f"{doc_num}_2a",
                         entry_id=doc_num,
-                        line_number=2,
+                        line_number=len(lines) + 1,
                         account_code="52100",
                         account_name="Purchase Price Variance - Materials",
                         debit_credit=DebitCredit.CREDIT,
@@ -290,23 +293,25 @@ class ThreeWayMatchingEngine:
             )
 
         # Leg 3: Credit Accounts Payable - Trade (full vendor invoice amount)
-        # Debit legs: GR/IR(matched_qty×PO_price) + PPV(matched_qty×price_delta) + QV(excess_qty×inv_price)
-        # = gr_clearing_qty×PO_price + gr_clearing_qty×(inv_price-PO_price) + excess_qty×inv_price
-        # = gr_clearing_qty×inv_price + excess_qty×inv_price = total_vendor_due ✓
-        lines.append(
-            LineItem(
-                line_id=f"{doc_num}_3",
-                entry_id=doc_num,
-                line_number=len(lines) + 1,
-                account_code="20000",
-                account_name="Accounts Payable - Trade",
-                debit_credit=DebitCredit.CREDIT,
-                amount=total_vendor_due,
-                posting_key="31",
-                vendor_id=po.vendor_id,
-                line_text=f"Vendor Invoice PO {po.po_number}",
-            )
+        # Reconcile any cent rounding delta between sum of debits and non-AP credits so entry always balances
+        ap_line = LineItem(
+            line_id=f"{doc_num}_3",
+            entry_id=doc_num,
+            line_number=len(lines) + 1,
+            account_code="20000",
+            account_name="Accounts Payable - Trade",
+            debit_credit=DebitCredit.CREDIT,
+            amount=total_vendor_due,
+            posting_key="31",
+            vendor_id=po.vendor_id,
+            line_text=f"Vendor Invoice PO {po.po_number}",
         )
+        lines.append(ap_line)
+
+        tot_dr = sum((l.amount for l in lines if l.debit_credit == DebitCredit.DEBIT), Decimal("0.00"))
+        tot_cr = sum((l.amount for l in lines if l.debit_credit == DebitCredit.CREDIT), Decimal("0.00"))
+        if tot_dr != tot_cr:
+            ap_line.amount = max(Decimal("0.01"), ap_line.amount + (tot_dr - tot_cr))
 
         entry = JournalEntry(
             entry_id=doc_num,

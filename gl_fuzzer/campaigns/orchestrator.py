@@ -310,10 +310,10 @@ class APTNarrativeOrchestrator:
         amt = Decimal("18500.00")
         eid = f"{camp_id}-IC-{period}"
         lines = [
-            LineItem(line_id=f"{eid}-1", entry_id=eid, line_number=1, account_code="13000", debit_credit=DebitCredit.DEBIT,
-                     amount=amt, amount_local=amt, amount_group=amt, currency="USD", trading_partner="2000"),
-            LineItem(line_id=f"{eid}-2", entry_id=eid, line_number=2, account_code="21150", debit_credit=DebitCredit.CREDIT,
-                     amount=amt, amount_local=amt, amount_group=amt, currency="USD", trading_partner="2000"),
+            LineItem(line_id=f"{eid}-1", entry_id=eid, line_number=1, account_code="12000", account_name="Intercompany Receivables",
+                     debit_credit=DebitCredit.DEBIT, amount=amt, amount_local=amt, amount_group=amt, currency="USD", trading_partner="2000"),
+            LineItem(line_id=f"{eid}-2", entry_id=eid, line_number=2, account_code="23000", account_name="Intercompany Payables",
+                     debit_credit=DebitCredit.CREDIT, amount=amt, amount_local=amt, amount_group=amt, currency="USD", trading_partner="2000"),
         ]
         entry = JournalEntry(
             entry_id=eid, batch_id=camp_id, company_code=actor.company_code, fiscal_year=year, fiscal_period=period,
@@ -347,7 +347,7 @@ class APTNarrativeOrchestrator:
         eid = f"{camp_id}-KR-SPLIT"
         lines = [
             LineItem(line_id=f"{eid}-1", entry_id=eid, line_number=1, account_code="63000", debit_credit=DebitCredit.DEBIT,
-                     amount=amt, amount_local=amt, amount_group=amt, currency="USD"),
+                     amount=amt, amount_local=amt, amount_group=amt, currency="USD", cost_center="CC_CORP"),
             LineItem(line_id=f"{eid}-2", entry_id=eid, line_number=2, account_code="20000", debit_credit=DebitCredit.CREDIT,
                      amount=amt, amount_local=amt, amount_group=amt, currency="USD", vendor_id="VEND_SHELL_99"),
         ]
@@ -367,10 +367,10 @@ class APTNarrativeOrchestrator:
         for i, (src, dst) in enumerate(legs):
             eid = f"{camp_id}-CIRC-{i+1}"
             lines = [
-                LineItem(line_id=f"{eid}-1", entry_id=eid, line_number=1, account_code="13000", debit_credit=DebitCredit.DEBIT,
-                         amount=amt, amount_local=amt, amount_group=amt, currency="USD", trading_partner=dst),
-                LineItem(line_id=f"{eid}-2", entry_id=eid, line_number=2, account_code="21150", debit_credit=DebitCredit.CREDIT,
-                         amount=amt, amount_local=amt, amount_group=amt, currency="USD", trading_partner=dst),
+                LineItem(line_id=f"{eid}-1", entry_id=eid, line_number=1, account_code="12000", account_name="Intercompany Receivables",
+                         debit_credit=DebitCredit.DEBIT, amount=amt, amount_local=amt, amount_group=amt, currency="USD", trading_partner=dst),
+                LineItem(line_id=f"{eid}-2", entry_id=eid, line_number=2, account_code="23000", account_name="Intercompany Payables",
+                         debit_credit=DebitCredit.CREDIT, amount=amt, amount_local=amt, amount_group=amt, currency="USD", trading_partner=dst),
             ]
             entries.append(JournalEntry(
                 entry_id=eid, batch_id=camp_id, company_code=src, fiscal_year=year, fiscal_period=period,
@@ -408,7 +408,7 @@ class APTNarrativeOrchestrator:
             eid = f"{camp_id}-SMURF-{i+1}"
             lines = [
                 LineItem(line_id=f"{eid}-1", entry_id=eid, line_number=1, account_code="62000", debit_credit=DebitCredit.DEBIT,
-                         amount=amt, amount_local=amt, amount_group=amt, currency="USD"),
+                         amount=amt, amount_local=amt, amount_group=amt, currency="USD", cost_center="CC_CORP"),
                 LineItem(line_id=f"{eid}-2", entry_id=eid, line_number=2, account_code="20000", debit_credit=DebitCredit.CREDIT,
                          amount=amt, amount_local=amt, amount_group=amt, currency="USD", vendor_id="VEND_EXP_77"),
             ]

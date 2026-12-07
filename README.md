@@ -3,11 +3,17 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.10%2B-blue?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.10+" />
   <img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="MIT License" />
-  <img src="https://img.shields.io/badge/Tests-294%20Passed-brightgreen?style=for-the-badge&logo=pytest&logoColor=white" alt="294 Tests Passed" />
-  <img src="https://img.shields.io/badge/Version-0.6.0%20Enterprise-blueviolet?style=for-the-badge" alt="v0.6.0 Enterprise" />
+  <img src="https://img.shields.io/badge/Tests-310%20Passed-brightgreen?style=for-the-badge&logo=pytest&logoColor=white" alt="310 Tests Passed" />
+  <img src="https://img.shields.io/badge/Version-0.7.0%20Enterprise-blueviolet?style=for-the-badge" alt="v0.7.0 Enterprise" />
   <img src="https://img.shields.io/badge/Double--Entry-Zero--Sum%20Verified-emerald?style=for-the-badge" alt="Double-Entry Invariant" />
   <img src="https://img.shields.io/badge/SOX-404-Compliant-indigo?style=for-the-badge" alt="SOX-404 Compliant" />
   <img src="https://img.shields.io/badge/Author-Atiqul--Akash-orange?style=for-the-badge&logo=github&logoColor=white" alt="Atiqul-Akash" />
+</p>
+
+<p align="center">
+  <a href="https://trendshift.io/repositories/244016" target="_blank">
+    <img src="https://trendshift.io/api/badge/repositories/244016" alt="Atiqul-Akash%2FSynthetic-General-Ledger-Fuzzer | Trendshift" style="width: 250px; height: 55px;" width="250" height="55" />
+  </a>
 </p>
 
 
@@ -25,6 +31,7 @@
 ## Table of Contents
 
 - [Executive Summary](#executive-summary)
+- [Release Notes & Changelog (v0.7.0)](#release-notes--changelog-v070)
 - [Enterprise Architecture](#enterprise-architecture)
 - [Five Enterprise Architectural Pillars](#five-enterprise-architectural-pillars)
   - [1. Stateful, Bidirectional ERP Synchronization](#1-stateful-bidirectional-erp-synchronization)
@@ -40,7 +47,7 @@
   - [5. Turnkey Infrastructure Orchestration & CLI Cluster Management](#5-turnkey-infrastructure-orchestration--cli-cluster-management)
 - [Autonomous Generative LLM Fraud Agent Framework](#autonomous-generative-llm-fraud-agent-framework)
 - [Legacy Mainframe & Supply Chain EDI Protocol Engine](#legacy-mainframe--supply-chain-edi-protocol-engine)
-- [Enterprise Simulation & Realism Frontiers (v0.6)](#enterprise-simulation--realism-frontiers-v06)
+- [Enterprise Simulation & Realism Frontiers (v0.6 / v0.7)](#enterprise-simulation--realism-frontiers)
   - [1. Balance Sheet Subledgers (Fixed Assets IAS 16/36, Treasury IFRS 9 & FAGL_FCV FX Revaluation)](#1-balance-sheet-subledgers-fixed-assets-ias-1636-treasury-ifrs-9--fagl_fcv-fx-revaluation)
   - [2. High-Performance Multi-Core Parallel Engine](#2-high-performance-multi-core-parallel-engine)
   - [3. Generative Tabular Machine Learning](#3-generative-tabular-machine-learning)
@@ -57,14 +64,14 @@
 - [SAP S/4HANA Universal Journal (ACDOCA)](#sap-s4hana-universal-journal-acdoca)
 - [Double-Entry Mathematical Invariant Gate](#double-entry-mathematical-invariant-gate)
 - [Dual Graphical User Interfaces](#dual-graphical-user-interfaces)
-  - [1. Modern Web GUI (Browser-Based)](#1-modern-web-gui)
-  - [2. Native Windows Desktop GUI (Offline Tkinter 8-Tab Interface)](#2-native-windows-desktop-gui)
-- [Quick Start & One-Click Launchers](#quick-start--one-click-launchers)
+  - [1. Modern Web GUI (Offline Browser-Based)](#1-modern-web-gui)
+  - [2. Native Windows Desktop GUI (Offline Tkinter 9-Tab Interface)](#2-native-windows-desktop-gui-offline-tkinter-9-tab-interface)
+- [Quick Start, Fresh-Windows Zero-Setup & Packaging](#quick-start--one-click-launchers)
 - [CLI Reference](#cli-reference)
 - [Dual-Artifact Export Formats](#dual-artifact-export-formats)
 
-- [Automated Forensic Audit Screening (SOX-404)](#automated-forensic-audit-screening)
-- [Automated Test Suite (294 Tests)](#automated-test-suite)
+- [Automated Forensic Audit Screening (SOX-404)](#automated-forensic-audit-screening-sox-404)
+- [Automated Test Suite (310 Tests)](#automated-test-suite-310-tests)
 - [Repository Structure](#repository-structure)
 - [Contributing & License](#contributing--license)
 
@@ -75,7 +82,7 @@
 
 Building enterprise fraud-detection models, validating accounting automation systems, and auditing ERP integrity faces a notorious **cold-start dilemma**: real-world general ledger transaction feeds containing verified financial crimes or edge cases are confidential, legally restricted, and exceptionally rare.
 
-The **Synthetic General Ledger Fuzzer (v0.6.0 Enterprise)** bridges this gap by providing an end-to-end framework capable of:
+The **Synthetic General Ledger Fuzzer (v0.7.0 Enterprise)** bridges this gap by providing an end-to-end framework capable of:
 1. **Mathematical Invariant Rigor**: Every synthesized transaction voucher strictly enforces $\sum \text{Debits} \equiv \sum \text{Credits}$ across document, functional/local, and group consolidation currencies at exact cent precision (`Decimal("0.01")`).
 2. **Stateful ERP Interoperability**: Bi-directionally reads master data and balances from live or simulated SAP S/4HANA (OData V4, NetWeaver RFC) and Oracle Fusion Cloud REST environments.
 3. **Multi-Jurisdictional Tax Compliance**: Evaluates nexus, VAT reverse charges, and statutory withholding taxes across 50 US states, 27 EU member nations, the UK HMRC, and India TDS.
@@ -85,7 +92,21 @@ The **Synthetic General Ledger Fuzzer (v0.6.0 Enterprise)** bridges this gap by 
 
 ---
 
-## Enterprise Architecture (v0.4)
+## Release Notes & Changelog (v0.7.0)
+
+Version **0.7.0** turns the fuzzer into a zero-prerequisite, 100% offline-capable software suite and resolves cross-module runtime bugs uncovered across `v0.6.0`. See [`CHANGELOG.md`](CHANGELOG.md) and [`RELEASE_NOTES_v0.7.0.md`](RELEASE_NOTES_v0.7.0.md) for the full item-by-item breakdown.
+
+### Highlights & Bug Fixes
+- **Fresh-Windows Turnkey Installer & Auto-Bootstrapper**: Updated [`run.bat`](run.bat), [`run.py`](run.py), [`bootstrap.py`](bootstrap.py), and [`scripts/bootstrap.ps1`](scripts/bootstrap.ps1) to detect and skip broken Microsoft Store `WindowsApps` stubs, automatically install isolated `uv` + Python 3.12 (with `tkinter`) + dependencies (or install offline from `.runtime\`/`wheelhouse\`), and build standalone Windows executables (`packaging/gl_fuzzer.spec`, `packaging/build_portable.ps1`, `packaging/pack_offline_repo.ps1`, `packaging/installer.iss`).
+- **100% Offline Modern Web Studio**: Bundled zero-dependency [`gl_fuzzer/assets/app.css`](gl_fuzzer/assets/app.css) and Canvas [`gl_fuzzer/assets/charts.js`](gl_fuzzer/assets/charts.js) replacing external CDNs, added path-traversal protection on `/api/download/` & `/static/`, HTML-escaped dynamic DOM rendering (`escapeHtml`), fixed `DocumentType` & `ForeignCurrencyValuationEngine` imports, added `--host` binding, and wired 7 workspaces + 8 new `/api/*` frontier endpoints.
+- **Native Desktop GUI (9 Tabs)**: Added `_on_remediation_error`, aligned `IN_GST` tax dropdowns, expanded Voucher Explorer search across line items (`account_code`, `vendor_id`, `customer_id`, `trading_partner`, `line_text`), added `NULL_BYTE_INJECTION` + `.edi` export in Tab 8, surfaced initialization errors, and added **Tab 9 (`Subledgers, ML & DLT`)**.
+- **Fuzzing Engine & SQL Target**: Activated real mutation execution + `mutator_weights` feedback in `FuzzingCampaign`, switched `RelationalLedgerTarget` to `(company_code, fiscal_year, document_number)` composite PKs, rejected empty-line entries (`SAP_F5_019`), and tracked SQL integrity/crash rules in `CoverageOracle`.
+- **Subledgers, Tax & Multi-Currency**: Added CoA `31500` & `52200`, FIFO layer queues & `STANDARD_COST` safety in `WarehouseInventory`, `$0.00` phantom clearing guard & `0.00` tolerance in `ThreeWayMatchingEngine`, auto stock replenishment in `BaseSynthesisEngine`, component `DOUBLE_DECLINING`/`UNITS_OF_PRODUCTION` + `17100`/`31500` in `FixedAssetSubledger`, `fiscal_year`/`fiscal_period` parsing in `TreasurySubledger` mutators, `RE`/`RV` + `get_exchange_rate` non-USD support in `ForeignCurrencyValuationEngine`, and `TaxJurisdiction.IN_GST` (18% GST), multi-line base summing, direct doc-to-group FX math, period filtering, and `22300` Use Tax in `TaxLocalizationEngine`.
+- **Exporters, Generators, Domains, CLI & Docker**: Unified 38-column `Decimal128` schemas (`ParquetGLExporter.to_gl_row`) across flat, streaming, and multi-core exporters (`multiprocessing.freeze_support()`), fixed `AnomalyPipeline` small-batch scaling + arbitrary $N$-entity round-tripping + MDM tampering/policy-drift screening + multi-page PDF / `GHOST_LINE_ITEM` / `POST_DATED_SIGNATURE` / Waybill PDFs + `GEMINI` LLM REST support + executable SQLite trigger verification in `HealingLoopRunner` (`chk_inventory_clearing`), expanded CLI with 9 `audit-report` checks + manifest Precision/Recall/F1 metrics + `--stream-rate` + 6 frontier subcommands, and fixed Docker healthcheck & OData/Kafka live fallbacks.
+
+---
+
+## Enterprise Architecture
 
 ```
                             [ Live ERP System / Mock Sandbox ]
@@ -308,7 +329,7 @@ Enterprise supply chains and core banking infrastructure often rely on decades-o
 
 ---
 
-## Enterprise Simulation & Realism Frontiers (v0.6)
+## Enterprise Simulation & Realism Frontiers
 
 ### 1. Balance Sheet Subledgers (Fixed Assets IAS 16/36, Treasury IFRS 9 & FAGL_FCV FX Revaluation)
 *Package: `gl_fuzzer/subledgers/` (`fixed_assets.py`, `treasury.py`, `fx_revaluation.py`)*
@@ -328,10 +349,10 @@ Expands beyond operational supply chain subledgers into long-term balance sheet 
   - **Continuous Debt Covenant Monitoring**: Real-time evaluation of Leverage Ratio ($\text{Debt}/\text{EBITDA} \le 4.5\times$), Interest Coverage ($\text{EBIT}/\text{Interest} \ge 3.0\times$), and Debt-to-Equity ($\le 2.0\times$).
   - **Derivative Hedging (IAS 39 / IFRS 9)**: Fixed-for-floating Interest Rate Swaps (IRS), Fair Value Hedges (P&L), and Cash Flow Hedges (OCI vs P&L ineffectiveness splits).
   - **Calibrated Fraud Mutators**: `CovenantSuppressionMutator` (debt-to-equity reclass), `HedgeIneffectivenessConcealment` (hiding ineffectiveness in OCI), `DebtRolloverConcealment` (hiding short-term debt maturity).
-- **Month-End Unrealized Foreign Exchange Revaluation (`FXRevaluationEngine` / FAGL_FCV)**:
-  - Automates **ASC 830 / IAS 21** foreign currency revaluations on open Accounts Payable (`20000`) and Accounts Receivable (`11000`) open items.
-  - Compares historical transaction spot rates against period-end closing spot rates from `ExchangeRateProvider`.
-  - Books balanced unrealized P&L entries: **Unrealized FX Gain** (`71000`) or **Unrealized FX Loss** (`72000`) paired with balance sheet adjustment accounts (`11900` / `21900`).
+- **Month-End Unrealized Foreign Exchange Revaluation (`ForeignCurrencyValuationEngine` / FAGL_FCV)**:
+  - Automates **ASC 830 / IAS 21** foreign currency revaluations on open Accounts Payable (`20000`) and Accounts Receivable (`11000`) open items (`KR`/`RE` and `DR`/`RV` invoices).
+  - Compares historical transaction spot rates against period-end closing spot rates from `ExchangeRateProvider` via `get_exchange_rate`.
+  - Books balanced unrealized P&L entries: **Unrealized FX Gain** (`47100`) or **Unrealized FX Loss** (`67100`) paired with balance sheet adjustment accounts (`11090` / `20090`).
   - Automatically schedules Day-1 subsequent month reversal vouchers ensuring zero net distortion on settled operational cash flows.
 
 ---
@@ -488,7 +509,7 @@ Real enterprise accounting volumes follow pronounced temporal patterns rather th
 
 ## SAP S/4HANA Universal Journal (ACDOCA)
 
-For modern enterprise ERP integration and ML training against next-generation financial architectures, the engine features a dedicated exporter for **SAP S/4HANA Table ACDOCA (Universal Journal)** with 50+ enterprise dimensions:
+For modern enterprise ERP integration and ML training against next-generation financial architectures, the engine features a dedicated exporter for **SAP S/4HANA Table ACDOCA (Universal Journal)** with 44 enterprise dimensions:
 
 | Field | SAP Technical Name | Description |
 | :--- | :--- | :--- |
@@ -525,49 +546,61 @@ $$\sum_{i=1}^{N_{\text{debits}}} \text{Debit}_i - \sum_{j=1}^{M_{\text{credits}}
 The project includes two complete graphical user interfaces tailored for developers, data scientists, and forensic auditors:
 
 ### 1. Modern Web GUI
-- **Stack**: Pure Python built-in HTTP server (`http.server`), Tailwind CSS, and Chart.js.
-- **Endpoints**: Interactive endpoints for `/api/generate`, `/api/audit`, `/api/fuzz-loop`, and `/api/tax-report`.
+- **Stack**: Pure Python built-in HTTP server (`http.server`) with **100% offline-bundled** CSS (`gl_fuzzer/assets/app.css`) and native HTML5 Canvas chart engine (`gl_fuzzer/assets/charts.js`) — zero external CDN dependencies.
+- **Endpoints**: Interactive endpoints for `/api/generate`, `/api/audit`, `/api/fuzz-loop`, `/api/tax-report`, `/api/campaign`, `/api/mdm-audit`, `/api/remediation`, `/api/remediate-verify`, `/api/agent-dialogue`, `/api/legacy-export`, `/api/subledger-assets`, `/api/subledger-treasury`, `/api/multicore-benchmark`, `/api/ml-generate`, `/api/erp-export`, `/api/dlt-notarize`, and `/api/documents`.
 - **Features**:
-  - Live **Zero-Sum Balance Monitor Badge**.
-  - **Quick Start Presets**: *Standard Benchmark*, *Quick Smoke Test*, *Forensic Stress*, *Clean Baseline*.
-  - **Interactive Voucher Explorer**: Search, filter, and inspect debit/credit line items and counterparty IDs.
-  - **SOX-404 Screening Center**: Visual Benford curve comparison chart, DOA cluster breakdowns, off-hours distribution, and intercompany loops.
-  - **One-Click Downloads**: Direct browser downloads for Parquet, CSV, SAP BSEG/BKPF, **SAP S/4HANA ACDOCA (Parquet & CSV)**, and JSON manifests.
+  - Live **Zero-Sum Balance Monitor Badge** and **v0.7.0 Offline Studio** UI.
+  - **Quick Start Presets** plus Enterprise Engine controls (Tax Jurisdictions incl. `IN_GST`, WHT, 3-Way Match, Multi-Currency across all 13 currencies, Macro Seasonality, FAGL_FCV Revaluation).
+  - **Interactive Voucher Explorer**: Search across header and line fields and inspect debit/credit line items.
+  - **7 Dedicated Workspaces**: Explorer, SOX-404 & Tax Return, Adversarial/APT/MDM/Healing, Subledgers & Frontiers (FA/Treasury/MultiCore/ML/Multi-ERP/DLT/PDFs), LLM Fraud Agents, Legacy Mainframe/EDI, and Downloads.
 
-### 2. Native Windows Desktop GUI (Offline Tkinter 6-Tab Interface)
+### 2. Native Windows Desktop GUI (Offline Tkinter 9-Tab Interface)
 - **Stack**: Native Python `tkinter` and `ttk` with styled widgets.
 - **100% Offline**: Operates completely disconnected from the internet.
 - **Thread-Safe**: Background worker execution with synchronized state locking.
-- **6 Dedicated Workspaces**:
+- **9 Dedicated Workspaces**:
   1. *⚙️ 1. Synthesis & Generation*: Sliders, anomaly toggles, tax jurisdiction, withholding tax, and subledger matching toggles.
-  2. *📑 2. Voucher & Ledger Explorer*: Paginated table with drilldown into debit/credit line items.
+  2. *📑 2. Voucher & Ledger Explorer*: Paginated table with line-item + counterparty search and drilldown.
   3. *🛡️ 3. SOX-404 Forensic Audit*: Diagnostic cards with status badges and forensic findings.
   4. *📦 4. Export & Artifacts*: Target folder picker, format descriptions, and direct file opener.
   5. *⚡ 5. Enterprise & Dynamic Fuzzing*: Dynamic security fuzzing campaigns (Mock ERP vs SQLite ACID target), statutory tax return computation, and live ERP connector probing.
-  6. *🧬 6. APT, MDM & Remediation*: Orchestrates multi-quarter adversarial persistent threat campaigns, deep master data integrity & sybil vendor audits, and auto-generates SAP GGB0 / ABAP / SQL / SOX remediation patches.
+  6. *🧬 6. APT, MDM & Remediation*: Orchestrates multi-quarter adversarial persistent threat campaigns, deep master data integrity & sybil/tampering/policy-drift audits, and closed-loop healing verification.
+  7. *🤖 7. LLM Fraud Agents Studio*: Multi-turn social engineering dialogue generation & `.eml` export.
+  8. *🏛️ 8. Legacy Mainframe & EDI*: ANSI X12, UN/EDIFACT, COBOL 80/132, EBCDIC CP037, NACHA ACH, BAI2, SWIFT MT940 serialization & fuzzing (incl. `NULL_BYTE_INJECTION`).
+  9. *🔬 9. Subledgers, ML & DLT*: Fixed Assets (IAS 16/36), Treasury (IFRS 9), Multi-Core benchmark, ML Copula/TVAE, Multi-ERP export, DLT Merkle notarization, and PDF/Waybill generator.
 
 ---
 
 ## Quick Start & One-Click Launchers
 
-### Option A: Double-Click Launcher (Windows)
-Double-click **`run.bat`** in the project root:
+### Option A: Zero-Prerequisite Fresh-Windows One-Click Launcher
+Double-click **`run.bat`** in the project root on a freshly installed Windows PC (no Python or manual setup required):
+- Automatically rejects broken Microsoft Store `WindowsApps` aliases, installs isolated `uv` + Python 3.12 (with `tkinter`) and all dependencies automatically (or installs offline if `wheelhouse\` / `.runtime\` or standalone `dist\GL-Fuzzer\GL-Fuzzer.exe` is present).
 ```
 ===============================================================================
-              SYNTHETIC GENERAL LEDGER (GL) FUZZER
+            SYNTHETIC GENERAL LEDGER (GL) FUZZER v0.7.0
        Double-Entry Accounting Synthesis & Calibrated Anomaly Studio
             Made with ❤️ by Atiqul-Akash | GitHub: Atiqul-Akash
 ===============================================================================
 
-  [1] Modern Web GUI (Recommended - Browser at http://localhost:8080)
-  [2] Native Windows Desktop GUI (Offline Window)
+  [1] Modern Web GUI (Recommended - 100% Offline Browser Dashboard)
+  [2] Native Windows Desktop GUI (9-Tab Tkinter Workspace)
   [3] Generate Synthetic Dataset (CLI - 1,000 entries)
   [4] Run SOX-404 Forensic Audit on Generated Dataset
-  [5] Run Complete Automated Test Suite (172 tests)
+  [5] Run Complete Automated Test Suite (pytest)
   [6] Exit
 ```
 
-### Option B: Cross-Platform Python Launcher
+### Option B: Standalone Portable Binary & Offline Packager (`packaging/`)
+```powershell
+# Build zero-dependency portable Windows executable folder & ZIP
+powershell -ExecutionPolicy Bypass -File packaging\build_portable.ps1
+
+# Pre-pack airgapped offline bundle (includes .runtime/ Python 3.12 + wheelhouse/)
+powershell -ExecutionPolicy Bypass -File packaging\pack_offline_repo.ps1
+```
+
+### Option C: Cross-Platform Python Launcher
 ```bash
 python run.py             # Launches interactive menu
 python run.py --web       # Directly launches Modern Web GUI
@@ -613,15 +646,24 @@ python -m gl_fuzzer.cli cluster stop             # Shut down cluster containers
 python -m gl_fuzzer.cli benchmark --count 10000 --anomaly-rate 0.05
 
 # 10. Launch Graphical Interfaces
-python -m gl_fuzzer.cli gui --port 8080          # Web GUI
-python -m gl_fuzzer.cli gui --mode desktop      # Desktop GUI
+python -m gl_fuzzer.cli gui --port 8080 --host 127.0.0.1  # Offline Web GUI
+python -m gl_fuzzer.cli gui --mode desktop                 # 9-Tab Desktop GUI
 
-# 11. Autonomous Generative LLM Social Engineering Fraud Agents
+# 11. v0.7 Frontier Commands (FAGL_FCV, APT, MDM, Remediation, Subledgers, Docs)
+python -m gl_fuzzer.cli fagl-fcv --out-dir ./output
+python -m gl_fuzzer.cli apt-campaign --type INVENTORY_MAP_CREEP_AND_OBSOLESCENCE --out-dir ./output
+python -m gl_fuzzer.cli mdm-audit
+python -m gl_fuzzer.cli remediate --finding-type INVENTORY_SHRINKAGE_CONCEALMENT
+python -m gl_fuzzer.cli subledger-assets --method COMPONENT --zombie
+python -m gl_fuzzer.cli subledger-treasury --breach
+python -m gl_fuzzer.cli generate-docs --mismatch GHOST_LINE_ITEM --out-dir ./output/docs
+
+# 12. Autonomous Generative LLM Social Engineering Fraud Agents
 python -m gl_fuzzer.cli agent-dialogue --persona EXECUTIVE_CFO --format pretty
 python -m gl_fuzzer.cli agent-dialogue --persona COLLUSIVE_VENDOR --format eml --out-file ./output/phish_thread.eml
 python -m gl_fuzzer.cli agent-dialogue --persona AUDITOR_DECEPTOR --format json
 
-# 12. Legacy Mainframe & Supply Chain EDI Serialization & Fuzzing
+# 13. Legacy Mainframe & Supply Chain EDI Serialization & Fuzzing
 python -m gl_fuzzer.cli legacy-export --protocol X12_810 --out-file ./output/invoice.edi
 python -m gl_fuzzer.cli legacy-export --protocol NACHA_ACH --count 10 --out-file ./output/payroll.ach
 python -m gl_fuzzer.cli legacy-export --protocol EBCDIC --count 5 --out-file ./output/dump.bin
@@ -635,7 +677,7 @@ python -m gl_fuzzer.cli legacy-fuzz --protocol NACHA_ACH --anomalies HASH_TOTAL_
 
 Generated datasets are exported with full audit trail documentation:
 
-1. **SAP S/4HANA Universal Journal (`acdoca_feed.parquet` & `acdoca_feed.csv`)**: 50+ enterprise dimension ACDOCA table formatted with `decimal128(18, 2)` Snappy compression and CSV.
+1. **SAP S/4HANA Universal Journal (`acdoca_feed.parquet` & `acdoca_feed.csv`)**: 44 enterprise dimension ACDOCA table formatted with `decimal128(18, 2)` Snappy compression and CSV.
 2. **Parquet Feed (`gl_feed.parquet`)**: High-performance columnar storage using `decimal128(18, 2)` for amounts and Snappy compression.
 3. **CSV Feed (`gl_feed.csv`)**: RFC-4180 compliant tabular ledger format.
 4. **SAP ERP Standard Tables**:
@@ -662,60 +704,55 @@ The framework includes built-in detection algorithms evaluating datasets against
 
 ---
 
-### Automated Test Suite (294 Tests)
+### Automated Test Suite (310 Tests)
 
-The codebase features an extensive test suite with **294 automated unit, regression, and integration tests achieving 100% pass rate**:
+The codebase features an extensive test suite with **310 automated unit, regression, and integration tests achieving 100% pass rate**:
 
 ```bash
 python -m pytest -q
 ```
 
 ```
-============================= test session starts =============================
-platform win32 -- Python 3.13.15, pytest-9.1.1, pluggy-1.6.0
-rootdir: C:\PROJECT\PYTHON
-configfile: pyproject.toml
-collected 294 items
+tests/test_acdoca.py ....
+tests/test_agents.py .........
+tests/test_anomalies.py ........
+tests/test_audit_metrics.py .....
+tests/test_campaigns.py ...
+tests/test_cli.py .........
+tests/test_coa_models.py ...
+tests/test_connectors.py ..............
+tests/test_cycles.py ......
+tests/test_dlt_triple_entry.py ..........
+tests/test_documents.py ....
+tests/test_edge_cases.py .......................
+tests/test_exporters.py ....
+tests/test_fixed_assets.py ............
+tests/test_forensic_ext.py .........
+tests/test_fuzzing.py ..........
+tests/test_fx_revaluation.py ....
+tests/test_generators.py ....
+tests/test_gui.py ...............
+tests/test_hawkes_process.py ........
+tests/test_invariants.py ....
+tests/test_legacy_edi.py ..........
+tests/test_legacy_mainframe.py ........................
+tests/test_macro_calendar.py .....
+tests/test_mdm.py ....
+tests/test_ml_generative.py .....
+tests/test_models.py ...........
+tests/test_multi_currency.py ........
+tests/test_multi_erp_exporters.py ....
+tests/test_multicore_engine.py ...
+tests/test_orchestration.py ...
+tests/test_remediation.py ....
+tests/test_streaming.py .....
+tests/test_streaming_sinks.py .........
+tests/test_subledgers.py .........
+tests/test_tax.py .............
+tests/test_treasury.py .........
+tests/test_v07_regressions.py ................
 
-tests/test_acdoca.py ....                                                [  1%]
-tests/test_agents.py .........                                           [  4%]
-tests/test_anomalies.py ........                                         [  7%]
-tests/test_audit_metrics.py .....                                        [  9%]
-tests/test_campaigns.py ...                                              [ 10%]
-tests/test_cli.py .........                                              [ 13%]
-tests/test_coa_models.py ...                                             [ 14%]
-tests/test_connectors.py ..............                                  [ 19%]
-tests/test_cycles.py ......                                              [ 21%]
-tests/test_dlt_triple_entry.py ..........                                [ 24%]
-tests/test_documents.py ....                                             [ 25%]
-tests/test_edge_cases.py .......................                         [ 33%]
-tests/test_exporters.py ....                                             [ 34%]
-tests/test_fixed_assets.py ............                                  [ 38%]
-tests/test_forensic_ext.py .........                                     [ 41%]
-tests/test_fuzzing.py ..........                                         [ 44%]
-tests/test_fx_revaluation.py ....                                        [ 45%]
-tests/test_generators.py ....                                            [ 47%]
-tests/test_gui.py ...............                                        [ 52%]
-tests/test_hawkes_process.py ........                                    [ 55%]
-tests/test_invariants.py ....                                            [ 56%]
-tests/test_legacy_edi.py ..........                                      [ 59%]
-tests/test_legacy_mainframe.py ........................                  [ 68%]
-tests/test_macro_calendar.py .....                                       [ 69%]
-tests/test_mdm.py ....                                                   [ 71%]
-tests/test_ml_generative.py .....                                        [ 73%]
-tests/test_models.py ...........                                         [ 76%]
-tests/test_multi_currency.py ........                                    [ 79%]
-tests/test_multi_erp_exporters.py ....                                   [ 80%]
-tests/test_multicore_engine.py ...                                       [ 81%]
-tests/test_orchestration.py ...                                          [ 82%]
-tests/test_remediation.py ....                                           [ 84%]
-tests/test_streaming.py .....                                            [ 85%]
-tests/test_streaming_sinks.py .........                                  [ 88%]
-tests/test_subledgers.py .........                                       [ 91%]
-tests/test_tax.py .............                                          [ 96%]
-tests/test_treasury.py .........                                         [100%]
-
-============================ 294 passed in 20.11s =============================
+310 passed
 ```
 
 ---
@@ -725,10 +762,13 @@ tests/test_treasury.py .........                                         [100%]
 ```
 Synthetic-General-Ledger-Fuzzer/
 ├── gl_fuzzer/
-│   ├── __init__.py                # Package root (v0.6.0 Enterprise)
-│   ├── cli.py                     # Typer / Rich CLI with cluster management & legacy tools
-│   ├── web_gui.py                 # Modern browser dashboard with LLM Studio & Legacy panels
-│   ├── desktop_gui.py             # Native offline Tkinter GUI (8 tabs, Thread-safe)
+│   ├── __init__.py                # Package root (v0.7.0 Enterprise)
+│   ├── __main__.py                # Unified module & frozen Windows entrypoint
+│   ├── paths.py                   # Frozen-safe bundle asset & writable data dir resolver
+│   ├── assets/                    # Offline bundled Web UI assets (app.css, charts.js)
+│   ├── cli.py                     # Typer / Rich CLI with cluster management, subledgers & legacy tools
+│   ├── web_gui.py                 # Offline browser studio with 7 tabs & REST endpoints
+│   ├── desktop_gui.py             # Native offline Tkinter GUI (9 tabs, Thread-safe)
 │   ├── agents/                    # [Frontier] Autonomous Generative LLM Fraud Agents
 │   │   ├── models.py              # AgentPersona, PersuasionTactic, SocialEngineeringThread
 │   │   └── engine.py              # Heuristic offline generator, executive & vendor personas
@@ -822,7 +862,7 @@ Synthetic-General-Ledger-Fuzzer/
 │       ├── oracle_fc_exporter.py  # [Frontier 4] Oracle Financials Cloud FBDI CSV & REST integration
 │       ├── parquet_exporter.py    # PyArrow Decimal128 Parquet exporter
 │       ├── streaming_parquet.py   # Zero-OOM streaming row-group Parquet writer
-│       ├── acdoca_exporter.py     # SAP S/4HANA Universal Journal 50+ column exporter
+│       ├── acdoca_exporter.py     # SAP S/4HANA Universal Journal 44-column exporter
 │       ├── csv_exporter.py        # RFC 4180 CSV exporter (None-safe)
 │       ├── sap_bseg_exporter.py   # SAP BKPF / BSEG table exporter
 │       └── manifest_exporter.py   # JSON & Parquet ground-truth manifest exporter
@@ -831,11 +871,16 @@ Synthetic-General-Ledger-Fuzzer/
 │   ├── Dockerfile.mock_sap        # Mock SAP S/4HANA gateway service container
 │   └── mock_sap_service.py        # Mock OData V4 HTTP server
 ├── docker-compose.yml             # Redpanda Kafka, Mock SAP, LocalStack Kinesis compose
-├── tests/                         # 294 automated unit, regression, and integration tests
-├── pyproject.toml                 # Project configuration, dependencies, and v0.6.0 metadata
-├── run.bat                        # Windows 1-click launcher
-├── run.py                         # Cross-platform interactive launcher
+├── scripts/                       # Zero-prerequisite Windows setup (bootstrap.ps1)
+├── packaging/                     # PyInstaller spec, Inno Setup installer, offline wheel packer
+├── tests/                         # Automated unit, regression, and integration tests
+├── bootstrap.py                   # Cross-platform automatic runtime bootstrapper
+├── pyproject.toml                 # Project configuration, dependencies, and v0.7.0 metadata
+├── run.bat                        # Fresh-Windows self-bootstrapping 1-click launcher
+├── run.py                         # Cross-platform self-bootstrapping interactive launcher
 ├── LICENSE                        # MIT License
+├── CHANGELOG.md                   # Release changelog (v0.7.0 detailed fixes & additions)
+├── RELEASE_NOTES_v0.7.0.md        # GitHub release summary & checksums
 └── README.md                      # Comprehensive documentation
 ```
 

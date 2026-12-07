@@ -93,7 +93,7 @@ class ForeignCurrencyValuationEngine:
             orig_rate = first_line.exchange_rate_local or Decimal("1.000000")
             p_date = date.fromisoformat(entry.posting_date)
 
-            if entry.document_type == DocumentType.KR:
+            if entry.document_type in (DocumentType.KR, DocumentType.RE):
                 # Open Vendor Invoice (AP) — liability is a credit-balance item
                 ap_lines = [l for l in entry.lines if l.account_code.startswith("20")]
                 for l in ap_lines:
@@ -109,7 +109,7 @@ class ForeignCurrencyValuationEngine:
                         posting_date=p_date,
                     ))
 
-            elif entry.document_type == DocumentType.DR:
+            elif entry.document_type in (DocumentType.DR, DocumentType.RV):
                 # Open Customer Invoice (AR) — receivable is a debit-balance item
                 ar_lines = [l for l in entry.lines if l.account_code.startswith("11")]
                 for l in ar_lines:
@@ -129,7 +129,7 @@ class ForeignCurrencyValuationEngine:
     def evaluate_item(self, item: OpenCurrencyItem, valuation_date: date) -> RevaluationResult:
         """Evaluates a single open item at the valuation date closing spot rate."""
         date_str = valuation_date.isoformat()
-        closing_rate = self.fx_provider.get_rate_to_usd(item.foreign_currency, date_str)
+        closing_rate = self.fx_provider.get_exchange_rate(item.foreign_currency, self.base_currency, date_str)
 
         hist_local = (item.foreign_amount * item.original_rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         curr_local = (item.foreign_amount * closing_rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)

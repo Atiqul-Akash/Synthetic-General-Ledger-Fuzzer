@@ -83,6 +83,92 @@ class TaxLocalizationEngine:
                 return self.eu_engine.calculate_reverse_charge(base_amount, buyer_country=c, seller_country=seller_c)
             return self.eu_engine.calculate_domestic_vat(base_amount, country=c, is_purchase=is_purchase)
 
+        elif jur == TaxJurisdiction.IN_GST:
+            # India GST standard 18% slab
+            rate = Decimal("0.1800")
+            tax_amt = (base_amount * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            mwskz = "G1" if is_purchase else "G2"
+            tax_code = TaxCode(
+                code=mwskz,
+                rate=rate,
+                name="India GST Standard (18%)",
+                account_input="13000",
+                account_output="22100",
+                is_recoverable=True,
+                is_reverse_charge=is_cross_border,
+            )
+            tax_lines: List[LineItem] = []
+            if tax_amt != Decimal("0.00"):
+                uid = uuid.uuid4().hex[:8].upper()
+                if is_cross_border:
+                    tax_lines.append(
+                        LineItem(
+                            line_id=f"GST_IN_DR_{uid}",
+                            entry_id="",
+                            line_number=98,
+                            account_code="13000",
+                            account_name="Input Tax / IGST Credit",
+                            debit_credit=DebitCredit.DEBIT,
+                            amount=tax_amt,
+                            posting_key="40",
+                            tax_code="GR",
+                            line_text="India IGST Reverse Charge Input (18%)",
+                        )
+                    )
+                    tax_lines.append(
+                        LineItem(
+                            line_id=f"GST_IN_CR_{uid}",
+                            entry_id="",
+                            line_number=99,
+                            account_code="22100",
+                            account_name="Output Tax / IGST Payable",
+                            debit_credit=DebitCredit.CREDIT,
+                            amount=tax_amt,
+                            posting_key="50",
+                            tax_code="GR",
+                            line_text="India IGST Reverse Charge Output (18%)",
+                        )
+                    )
+                elif is_purchase:
+                    tax_lines.append(
+                        LineItem(
+                            line_id=f"GST_IN_{uid}",
+                            entry_id="",
+                            line_number=99,
+                            account_code="13000",
+                            account_name="Input Tax / GST Receivable",
+                            debit_credit=DebitCredit.DEBIT,
+                            amount=tax_amt,
+                            posting_key="40",
+                            tax_code=mwskz,
+                            line_text="India Input GST (18%)",
+                        )
+                    )
+                else:
+                    tax_lines.append(
+                        LineItem(
+                            line_id=f"GST_IN_{uid}",
+                            entry_id="",
+                            line_number=99,
+                            account_code="22100",
+                            account_name="Output Tax / GST Payable",
+                            debit_credit=DebitCredit.CREDIT,
+                            amount=tax_amt,
+                            posting_key="50",
+                            tax_code=mwskz,
+                            line_text="India Output GST (18%)",
+                        )
+                    )
+            return TaxCalculationResult(
+                base_amount=base_amount,
+                tax_code=tax_code,
+                tax_amount=tax_amt,
+                total_with_tax=base_amount if is_cross_border else base_amount + tax_amt,
+                jurisdiction=TaxJurisdiction.IN_GST,
+                is_reverse_charge=is_cross_border,
+                tax_line_items=tax_lines,
+            )
+
         else:
             # GLOBAL benchmark: flat 6% standard tax
             rate = Decimal("0.0600")
@@ -153,30 +239,38 @@ class TaxLocalizationEngine:
         if not entry.lines:
             return entry
 
-        # Identify base amount from revenue or expense leg
-        base_line = None
+        # Identify all taxable base lines and reconciliation line (AR/AP)
+        base_lines: List[LineItem] = []
         reconciliation_line = None
 
         for line in entry.lines:
             if is_purchase:
                 # Purchase: Expense/Inventory is DEBIT, AP is CREDIT
                 if line.debit_credit == DebitCredit.DEBIT and not line.account_code.startswith("13"):
-                    base_line = line
+                    base_lines.append(line)
                 elif line.debit_credit == DebitCredit.CREDIT and line.account_code.startswith("20"):
                     reconciliation_line = line
             else:
                 # Sale: AR is DEBIT, Revenue is CREDIT
                 if line.debit_credit == DebitCredit.CREDIT and line.account_code.startswith("4"):
-                    base_line = line
+                    base_lines.append(line)
                 elif line.debit_credit == DebitCredit.DEBIT and line.account_code.startswith("11"):
                     reconciliation_line = line
 
-        if base_line is None or reconciliation_line is None:
+        if not base_lines or reconciliation_line is None:
             return entry
 
+        base_line = base_lines[0]
+        total_base = sum((l.amount for l in base_lines), Decimal("0.00"))
+        pre_delta_loc = (entry.total_debits_local - entry.total_credits_local).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+        pre_delta_grp = (entry.total_debits_group - entry.total_credits_group).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
 
         calc = self.calculate_tax(
-            base_amount=base_line.amount,
+            base_amount=total_base,
             jurisdiction=jurisdiction,
             is_purchase=is_purchase,
             is_cross_border=is_cross_border,
@@ -202,7 +296,7 @@ class TaxLocalizationEngine:
             t_line.exchange_rate_local = rate_loc
             t_line.exchange_rate_group = rate_grp
             t_line.amount_local = (t_line.amount * rate_loc).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-            t_line.amount_group = (t_line.amount_local * rate_grp).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            t_line.amount_group = (t_line.amount * rate_grp).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
             entry.lines.append(t_line)
 
         if not calc.is_reverse_charge and reconciliation_line is not None:
@@ -215,11 +309,46 @@ class TaxLocalizationEngine:
             rec_rate_grp = getattr(reconciliation_line, "exchange_rate_group", Decimal("1.000000")) or Decimal("1.000000")
             if reconciliation_line.amount_local is not None:
                 reconciliation_line.amount_local = (new_total * rec_rate_loc).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                post_delta_loc = (entry.total_debits_local - entry.total_credits_local - pre_delta_loc).quantize(
+                    Decimal("0.01"), rounding=ROUND_HALF_UP
+                )
+                if post_delta_loc != Decimal("0.00"):
+                    if reconciliation_line.debit_credit == DebitCredit.DEBIT:
+                        reconciliation_line.amount_local -= post_delta_loc
+                    else:
+                        reconciliation_line.amount_local += post_delta_loc
             if reconciliation_line.amount_group is not None:
-                amt_loc = reconciliation_line.amount_local if reconciliation_line.amount_local is not None else (new_total * rec_rate_loc)
-                reconciliation_line.amount_group = (amt_loc * rec_rate_grp).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                reconciliation_line.amount_group = (new_total * rec_rate_grp).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                post_delta_grp = (entry.total_debits_group - entry.total_credits_group - pre_delta_grp).quantize(
+                    Decimal("0.01"), rounding=ROUND_HALF_UP
+                )
+                if post_delta_grp != Decimal("0.00"):
+                    if reconciliation_line.debit_credit == DebitCredit.DEBIT:
+                        reconciliation_line.amount_group -= post_delta_grp
+                    else:
+                        reconciliation_line.amount_group += post_delta_grp
 
         return entry
+
+    @staticmethod
+    def _matches_period(posting_date: str, period_str: str) -> bool:
+        """Checks whether YYYY-MM-DD posting_date falls within period_str (YYYY-MM, YYYY-Qn, YYYY, or ALL)."""
+        p = str(period_str or "").strip().upper()
+        if not p or p in ("ALL", "*"):
+            return True
+        if "-Q" in p:
+            parts = p.split("-Q")
+            if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+                yr = parts[0]
+                q = int(parts[1])
+                if 1 <= q <= 4 and posting_date.startswith(f"{yr}-"):
+                    try:
+                        mon = int(posting_date.split("-")[1])
+                        return ((mon - 1) // 3 + 1) == q
+                    except (IndexError, ValueError):
+                        return False
+                return False
+        return posting_date.startswith(period_str.strip())
 
     def generate_tax_return(
         self,
@@ -236,10 +365,12 @@ class TaxLocalizationEngine:
         count = 0
 
         for entry in entries:
+            if not self._matches_period(entry.posting_date, period_str):
+                continue
             has_tax = False
             for line in entry.lines:
-                # Output Tax collected (Credits to 22000, 22100)
-                if line.debit_credit == DebitCredit.CREDIT and line.account_code in ("22000", "22100"):
+                # Output Tax collected (Credits to 22000, 22100, 22300)
+                if line.debit_credit == DebitCredit.CREDIT and line.account_code in ("22000", "22100", "22300"):
                     output_tax += line.amount
                     has_tax = True
                 # Input Tax deductible (Debits to 13000, 13100)
@@ -248,10 +379,15 @@ class TaxLocalizationEngine:
                     has_tax = True
                 # Sales revenue (Credits to 4xxxx)
                 elif line.debit_credit == DebitCredit.CREDIT and line.account_code.startswith("4"):
-                    taxable_sales += line.amount
-                # Purchases (Debits to 14xxx, 5xxxx, 6xxxx)
-                elif line.debit_credit == DebitCredit.DEBIT and (
-                    line.account_code.startswith("14") or line.account_code.startswith("5") or line.account_code.startswith("6")
+                    if (line.tax_code or "").upper() in ("A0", "EXEMPT"):
+                        exempt_sales += line.amount
+                    else:
+                        taxable_sales += line.amount
+                # Purchases (Debits to 14xxx inventory, 5xxxx COGS/materials, 6xxxx opex excluding payroll/depreciation)
+                elif (
+                    line.debit_credit == DebitCredit.DEBIT
+                    and line.account_code.startswith(("14", "5", "6"))
+                    and not line.account_code.startswith(("61", "65"))
                 ):
                     taxable_purchases += line.amount
 

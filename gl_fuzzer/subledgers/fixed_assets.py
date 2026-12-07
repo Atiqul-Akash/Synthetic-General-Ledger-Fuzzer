@@ -235,6 +235,17 @@ class FixedAssetSubledger:
         )
         return asset, entry
 
+    @staticmethod
+    def _parse_period(period_date: str) -> Tuple[int, int]:
+        """Parses and validates a YYYY-MM-DD period date into (fiscal_year, fiscal_period)."""
+        parts = str(period_date).strip().split("-")
+        if len(parts) < 2:
+            raise ValueError(f"Invalid period_date '{period_date}'; expected YYYY-MM-DD")
+        f_year, f_period = int(parts[0]), int(parts[1])
+        if not (1 <= f_period <= 12):
+            raise ValueError(f"Invalid fiscal period {f_period} in '{period_date}'")
+        return f_year, f_period
+
     def calculate_monthly_depreciation(
         self,
         asset_id: str,
@@ -285,13 +296,26 @@ class FixedAssetSubledger:
         elif asset.depreciation_method == DepreciationMethod.COMPONENT:
             comp_allocations = []
             total_comp_dep = Decimal("0.00")
+            units = Decimal(str(units_produced or Decimal("0.00")))
             for comp in asset.components:
                 life = max(1, comp.useful_life_months)
                 comp_base = max(Decimal("0.00"), comp.cost - comp.salvage_value)
-                comp_dep = (comp_base / Decimal(str(life))).quantize(
-                    Decimal("0.01"), rounding=ROUND_HALF_UP
-                )
-                comp_max = max(Decimal("0.00"), comp.cost - comp.accumulated_depreciation - comp.salvage_value)
+                comp_nbv = max(Decimal("0.00"), comp.cost - comp.accumulated_depreciation)
+                comp_max = max(Decimal("0.00"), comp_nbv - comp.salvage_value)
+                if comp.depreciation_method == DepreciationMethod.DOUBLE_DECLINING:
+                    rate = Decimal("2.0") / Decimal(str(life))
+                    comp_dep = (comp_nbv * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                elif comp.depreciation_method == DepreciationMethod.UNITS_OF_PRODUCTION:
+                    if asset.total_estimated_units and asset.total_estimated_units > 0:
+                        comp_dep = (units * (comp_base / asset.total_estimated_units)).quantize(
+                            Decimal("0.01"), rounding=ROUND_HALF_UP
+                        )
+                    else:
+                        comp_dep = Decimal("0.00")
+                else:
+                    comp_dep = (comp_base / Decimal(str(life))).quantize(
+                        Decimal("0.01"), rounding=ROUND_HALF_UP
+                    )
                 actual_comp_dep = min(comp_dep, comp_max)
                 comp_allocations.append((comp, actual_comp_dep))
                 total_comp_dep += actual_comp_dep
@@ -575,8 +599,8 @@ class FixedAssetSubledger:
                     line_id=f"{entry_id}-{line_num:03d}",
                     entry_id=entry_id,
                     line_number=line_num,
-                    account_code="31000",
-                    account_name="Additional Paid-in Capital",
+                    account_code="31500",
+                    account_name="Revaluation Surplus - PPE (OCI)",
                     debit_credit=DebitCredit.DEBIT,
                     amount=asset.revaluation_surplus,
                     asset_number=asset.asset_id,
@@ -599,8 +623,7 @@ class FixedAssetSubledger:
             )
             line_num += 1
 
-        dt_parts = period_date.split("-")
-        f_year, f_period = int(dt_parts[0]), int(dt_parts[1])
+        f_year, f_period = self._parse_period(period_date)
 
         entry = JournalEntry(
             entry_id=entry_id,
@@ -642,8 +665,13 @@ class FixedAssetSubledger:
         doc_num = self._next_doc_number("RV")
         entry_id = f"DOC_{doc_num}"
         now_utc = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-        dt_parts = period_date.split("-")
-        f_year, f_period = int(dt_parts[0]), int(dt_parts[1])
+        f_year, f_period = self._parse_period(period_date)
+        asset_account = "17100" if asset.asset_class == AssetClass.ROU_LEASE else "17000"
+        asset_name = (
+            "Right-of-Use Assets - Leases"
+            if asset.asset_class == AssetClass.ROU_LEASE
+            else "Property, Plant & Equipment"
+        )
 
         entry = JournalEntry(
             entry_id=entry_id,
@@ -663,8 +691,8 @@ class FixedAssetSubledger:
                     line_id=f"{entry_id}-001",
                     entry_id=entry_id,
                     line_number=1,
-                    account_code="17000",
-                    account_name="Property, Plant & Equipment",
+                    account_code=asset_account,
+                    account_name=asset_name,
                     debit_credit=DebitCredit.DEBIT,
                     amount=surplus_increase,
                     asset_number=asset.asset_id,
@@ -674,8 +702,8 @@ class FixedAssetSubledger:
                     line_id=f"{entry_id}-002",
                     entry_id=entry_id,
                     line_number=2,
-                    account_code="31000",
-                    account_name="Additional Paid-in Capital",
+                    account_code="31500",
+                    account_name="Revaluation Surplus - PPE (OCI)",
                     debit_credit=DebitCredit.CREDIT,
                     amount=surplus_increase,
                     line_text=f"Revaluation surplus equity credit: {asset.asset_id}",
@@ -724,8 +752,7 @@ class ZombieAssetMutator:
         doc_num = subledger._next_doc_number("ZD")
         entry_id = f"DOC_{doc_num}"
         now_utc = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-        dt_parts = period_date.split("-")
-        f_year, f_period = int(dt_parts[0]), int(dt_parts[1])
+        f_year, f_period = FixedAssetSubledger._parse_period(period_date)
 
         entry = JournalEntry(
             entry_id=entry_id,

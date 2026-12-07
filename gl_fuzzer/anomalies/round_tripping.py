@@ -36,11 +36,14 @@ class CircularRoundTrippingMutator(BaseAnomalyMutator):
         injection_rate: float = 0.05,
     ) -> List[AnomalyRecord]:
         records: List[AnomalyRecord] = []
-        if len(self.entities) < 3:
+        if len(self.entities) < 3 or injection_rate <= 0.0:
             return records
 
         base_len = getattr(context, "base_entry_count", 0) or len(batch.entries)
-        num_cycles = max(1, int(base_len * injection_rate / 6))
+        cycle_entries_per_loop = max(1, 2 * len(self.entities))
+        num_cycles = self.resolve_count(base_len * injection_rate / cycle_entries_per_loop, context)
+        if num_cycles <= 0:
+            return records
 
         for _ in range(num_cycles):
             anomaly_id = f"ANOM_ROUNDTRIP_{uuid.uuid4().hex[:8].upper()}"
@@ -55,8 +58,8 @@ class CircularRoundTrippingMutator(BaseAnomalyMutator):
             cycle_entry_ids: List[str] = []
             cycle_line_ids: List[str] = []
 
-            # Define directed cycle: Entity 0 -> Entity 1 -> Entity 2 -> Entity 0
-            entity_cycle = [self.entities[0], self.entities[1], self.entities[2], self.entities[0]]
+            # Define directed cycle across all N >= 3 configured entities back to origin
+            entity_cycle = list(self.entities) + [self.entities[0]]
 
             for hop_idx in range(len(entity_cycle) - 1):
                 sender_entity = entity_cycle[hop_idx]

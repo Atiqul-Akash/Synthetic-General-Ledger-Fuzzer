@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 import hashlib
+import os
 import threading
 import time
 from typing import Any, Dict, List, Optional, Tuple
@@ -81,12 +82,13 @@ class KafkaGLPublisher(GLStreamPublisher):
 
     def __init__(
         self,
-        bootstrap_servers: str = "localhost:9092",
+        bootstrap_servers: Optional[str] = None,
         num_partitions: int = 4,
         use_cloudevents: bool = True,
     ):
         super().__init__()
-        self.bootstrap_servers = bootstrap_servers
+        resolved_servers = bootstrap_servers or os.environ.get("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")
+        self.bootstrap_servers = resolved_servers
         self.num_partitions = num_partitions
         self.use_cloudevents = use_cloudevents
         self.embedded_broker = EmbeddedKafkaBroker(default_partitions=num_partitions)
@@ -96,14 +98,14 @@ class KafkaGLPublisher(GLStreamPublisher):
         # Check for live Kafka drivers
         try:
             from confluent_kafka import Producer  # type: ignore
-            if bootstrap_servers not in ("localhost:9092", "embedded"):
-                self.live_producer = Producer({"bootstrap.servers": bootstrap_servers})
+            if resolved_servers not in ("localhost:9092", "embedded"):
+                self.live_producer = Producer({"bootstrap.servers": resolved_servers})
                 self.use_live = True
         except ImportError:
             try:
                 from kafka import KafkaProducer  # type: ignore
-                if bootstrap_servers not in ("localhost:9092", "embedded"):
-                    self.live_producer = KafkaProducer(bootstrap_servers=bootstrap_servers)
+                if resolved_servers not in ("localhost:9092", "embedded"):
+                    self.live_producer = KafkaProducer(bootstrap_servers=resolved_servers)
                     self.use_live = True
             except ImportError:
                 self.use_live = False
@@ -128,6 +130,8 @@ class KafkaGLPublisher(GLStreamPublisher):
         try:
             if self.use_live and self.live_producer:
                 self.live_producer.produce(topic, key=key.encode("utf-8"), value=payload)
+                if hasattr(self.live_producer, "poll"):
+                    self.live_producer.poll(0)
                 partition, offset = 0, 0
             else:
                 partition, offset = self.embedded_broker.produce(topic=topic, key=key, value=payload)
@@ -189,17 +193,33 @@ class KafkaGLPublisher(GLStreamPublisher):
             payload = JSONSerializer.serialize_anomaly(anomaly)
 
         key = anomaly.anomaly_id
-        partition, offset = self.embedded_broker.produce(topic=topic, key=key, value=payload)
-        latency = int((time.perf_counter() - start) * 1000)
+        try:
+            if self.use_live and self.live_producer:
+                self.live_producer.produce(topic, key=key.encode("utf-8"), value=payload)
+                if hasattr(self.live_producer, "poll"):
+                    self.live_producer.poll(0)
+                partition, offset = 0, 0
+            else:
+                partition, offset = self.embedded_broker.produce(topic=topic, key=key, value=payload)
+            latency = int((time.perf_counter() - start) * 1000)
 
-        return StreamPublishResult(
-            success=True,
-            offset=offset,
-            partition=partition,
-            topic=topic,
-            message_id=anomaly.anomaly_id,
-            latency_ms=latency,
-        )
+            return StreamPublishResult(
+                success=True,
+                offset=offset,
+                partition=partition,
+                topic=topic,
+                message_id=anomaly.anomaly_id,
+                latency_ms=latency,
+            )
+        except Exception as ex:
+            latency = int((time.perf_counter() - start) * 1000)
+            return StreamPublishResult(
+                success=False,
+                topic=topic,
+                message_id=anomaly.anomaly_id,
+                latency_ms=latency,
+                error=str(ex),
+            )
 
     def flush(self) -> None:
         if self.use_live and self.live_producer and hasattr(self.live_producer, "flush"):

@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 import math
+import time
 from typing import Generator, List, Optional, Tuple
 import numpy as np
 
@@ -47,7 +48,7 @@ class ChunkedSynthesisEngine:
         if not self.multi_currency and not self.macro_seasonality:
             return entries
 
-        foreign_currencies = ["EUR", "GBP", "JPY", "CHF", "CAD"]
+        foreign_currencies = [c.value for c in Currency if c.value != self.base_currency] or ["EUR", "GBP"]
         cycle_shifts = {}
 
         for entry in entries:
@@ -96,7 +97,7 @@ class ChunkedSynthesisEngine:
             if self.multi_currency and self.fx_provider:
                 # 35% of transactions are foreign currency
                 is_foreign = bool(self.rng.random() < 0.35)
-                doc_currency = str(self.rng.choice(foreign_currencies)) if is_foreign else "USD"
+                doc_currency = str(self.rng.choice(foreign_currencies)) if is_foreign else self.base_currency
                 doc_date_str = entry.posting_date
 
                 # Triangulate local and group conversion rates
@@ -143,6 +144,7 @@ class ChunkedSynthesisEngine:
         anomaly_rate: float = 0.05,
         stream_publisher: Optional[Any] = None,
         stream_topic: str = "gl.transactions.v1",
+        rate_limit_eps: Optional[int] = None,
     ) -> Generator[Tuple[List[JournalEntry], List[AnomalyRecord]], None, None]:
         """Yields streaming chunks of balanced and fuzzed journal entries.
         
@@ -171,8 +173,11 @@ class ChunkedSynthesisEngine:
 
             # 4. Stream publish in real time if publisher provided
             if stream_publisher is not None:
+                delay = (1.0 / rate_limit_eps) if (rate_limit_eps and rate_limit_eps > 0) else 0.0
                 for entry in batch.entries:
                     stream_publisher.publish_entry(entry, topic=stream_topic)
+                    if delay > 0.0:
+                        time.sleep(delay)
                 for anom in anom_records:
                     stream_publisher.publish_anomaly(anom)
                 stream_publisher.flush()

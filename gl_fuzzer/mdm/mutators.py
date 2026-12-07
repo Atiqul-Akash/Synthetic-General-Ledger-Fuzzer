@@ -24,12 +24,15 @@ class VendorSybilMutator:
     def mutate(cls, base_vendor: VendorMaster, rng: Optional[random.Random] = None) -> Tuple[VendorMaster, MDMAnomalyRecord]:
         r = rng or random.Random(42)
         base_name = base_vendor.name
+        orig_suffix: Optional[str] = None
         for s in cls.SUFFIXES:
             if base_name.endswith(s):
                 base_name = base_name[:-len(s)]
+                orig_suffix = s
                 break
 
-        chosen_suffix = r.choice(cls.SUFFIXES)
+        candidate_suffixes = [s for s in cls.SUFFIXES if s != orig_suffix] or cls.SUFFIXES
+        chosen_suffix = r.choice(candidate_suffixes)
         sybil_name = f"{base_name.strip()}{chosen_suffix}"
         sybil_id = f"VEND_SYBIL_{r.randint(1000, 9999)}"
 

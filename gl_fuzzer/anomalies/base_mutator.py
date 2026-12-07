@@ -25,6 +25,7 @@ class MutationContext:
         self.calendar = calendar
         self.rng = rng or np.random.default_rng()
         self.base_entry_count: int = 0
+        self.strict_budget: bool = False
 
 
 class BaseAnomalyMutator(ABC):
@@ -34,6 +35,17 @@ class BaseAnomalyMutator(ABC):
     sox_control: SOXControlRef
     audit_script: str
     risk_level: str = "HIGH"
+
+    @staticmethod
+    def resolve_count(expected: float, context: MutationContext) -> int:
+        """Resolves expected anomaly count without small-batch overshoot under pipeline budgeting."""
+        if expected <= 0.0:
+            return 0
+        if not getattr(context, "strict_budget", False):
+            return max(1, int(expected))
+        whole = int(expected)
+        frac = expected - whole
+        return whole + (1 if float(context.rng.random()) < frac else 0)
 
     @abstractmethod
     def mutate(

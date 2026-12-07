@@ -6,6 +6,8 @@ from collections import Counter
 from datetime import datetime, timezone
 from decimal import Decimal
 import json
+import multiprocessing
+import os
 from pathlib import Path
 import time
 from typing import Optional
@@ -98,11 +100,11 @@ def generate(
     seed: Optional[int] = typer.Option(42, "--seed", "-s", help="Random seed for reproducible generation"),
     out_dir: Path = typer.Option(Path("./output"), "--out-dir", "-o", help="Directory for exported artifacts"),
     export_formats: str = typer.Option("parquet,csv,sap", "--export-formats", "-f", help="Comma-separated formats: parquet,csv,sap,acdoca"),
-    acdoca: bool = typer.Option(False, "--acdoca", help="Export SAP S/4HANA Universal Journal (ACDOCA) 50+ column format"),
+    acdoca: bool = typer.Option(False, "--acdoca", help="Export SAP S/4HANA Universal Journal (ACDOCA) 44-column format"),
     multi_currency: bool = typer.Option(False, "--multi-currency", help="Enable ASC 830 / IAS 21 multi-currency triangulation"),
     seasonality: bool = typer.Option(False, "--seasonality", help="Enable macro-economic quarter-end hockey stick and seasonality"),
     stream_chunks: Optional[int] = typer.Option(None, "--stream-chunks", help="Stream generation in chunks to bound RAM usage"),
-    tax_jurisdiction: Optional[str] = typer.Option(None, "--tax-jurisdiction", help="Tax jurisdiction: US_CA, US_TX, US_NY, EU_DE, EU_FR, UK, GLOBAL"),
+    tax_jurisdiction: Optional[str] = typer.Option(None, "--tax-jurisdiction", help="Tax jurisdiction: US_CA, US_TX, US_NY, EU_DE, EU_FR, UK, IN_GST, GLOBAL"),
     enable_wht: bool = typer.Option(False, "--enable-wht", help="Enable Withholding Tax (WHT) statutory deduction on disbursements"),
     enable_subledgers: bool = typer.Option(False, "--enable-subledgers", help="Enable stateful warehouse inventory and 3-way matching engine"),
     erp_sync: Optional[str] = typer.Option(None, "--erp-sync", help="Sync with ERP before generation: mock, odata, rfc, oracle"),
@@ -113,7 +115,7 @@ def generate(
 ):
     """Synthesizes balanced GL batches, injects calibrated micro-anomalies, and exports dual artifacts."""
     console.print(Panel.fit(
-        "[bold cyan]Synthetic General Ledger Fuzzer[/bold cyan]\n"
+        "[bold cyan]Synthetic General Ledger Fuzzer v0.7.0[/bold cyan]\n"
         "[dim]Double-Entry Synthesis & Calibrated Anomaly Engine[/dim]\n"
         "[italic magenta]Made with <3 by Atiqul-Akash | GitHub: Atiqul-Akash[/italic magenta]"
     ))
@@ -140,10 +142,7 @@ def generate(
     # Setup tax engine
     tax_eng = None
     if tax_jurisdiction:
-        try:
-            jur_enum = TaxJurisdiction(tax_jurisdiction.upper())
-        except ValueError:
-            jur_enum = TaxJurisdiction.GLOBAL
+        jur_enum = TaxJurisdiction.from_code(tax_jurisdiction)
         console.print(f"[cyan][Tax] Initializing Tax Localization Engine ({jur_enum.value})...[/cyan]")
         tax_eng = TaxLocalizationEngine(default_jurisdiction=jur_enum)
 
@@ -193,6 +192,7 @@ def generate(
             anomaly_rate=anomaly_rate,
             stream_publisher=stream_pub,
             stream_topic=stream_topic,
+            rate_limit_eps=stream_rate,
         ):
             batch_entries.extend(c_entries)
             anomaly_records.extend(c_anoms)
@@ -420,6 +420,18 @@ def audit_report(
     # 5. Intercompany Circular Round-Tripping
     ic_res = ForensicAuditEvaluator.detect_intercompany_cycles(entries)
 
+    # 6. Statutory Withholding Tax (WHT) Evasion
+    wht_res = ForensicAuditEvaluator.detect_wht_evasion(entries)
+
+    # 7. Phantom Purchase Order / 3-Way Match Bypass
+    phantom_res = ForensicAuditEvaluator.detect_phantom_po_bypass(entries)
+
+    # 8. Concealed Inventory Shrinkage
+    shrinkage_res = ForensicAuditEvaluator.detect_inventory_shrinkage_concealment(entries)
+
+    # 9. Duplicate Document / Streaming Replay Attack
+    replay_res = ForensicAuditEvaluator.detect_streaming_replay_attack(entries)
+
     # Render Audit Table
     report_table = Table(title="SOX 404 / Forensic Audit Test Results", show_header=True, header_style="bold red")
     report_table.add_column("Audit Control / Test", style="bold")
@@ -466,7 +478,86 @@ def audit_report(
         f"Detected {ic_res['detected_cycles_count']} directed loops across subsidiaries: {ic_res['cycles'][:2]}"
     )
 
+    # WHT evasion
+    w_status = f"[bold red]{wht_res['flagged_wht_evasion_count']} EVASIONS[/bold red]" if wht_res["has_wht_evasion"] else "[green]NORMAL[/green]"
+    report_table.add_row(
+        "SOX-404-TAX: Statutory Withholding Tax Omission",
+        w_status,
+        f"{wht_res['flagged_wht_evasion_count']} vendor disbursements checked ({wht_res['total_disbursements_checked']} KZ docs)"
+    )
+
+    # Phantom PO
+    ph_status = f"[bold red]{phantom_res['flagged_phantom_invoices_count']} BYPASSES[/bold red]" if phantom_res["has_phantom_po_violations"] else "[green]NORMAL[/green]"
+    report_table.add_row(
+        "SOX-404-3WM: Phantom Purchase Order Match Bypass",
+        ph_status,
+        f"{phantom_res['flagged_phantom_invoices_count']} invoices missing matching Goods Receipt ({phantom_res['total_invoices_checked']} checked)"
+    )
+
+    # Inventory Shrinkage
+    sh_status = f"[bold red]{shrinkage_res['flagged_shrinkage_count']} WRITEDOWNS[/bold red]" if shrinkage_res["has_shrinkage_anomalies"] else "[green]NORMAL[/green]"
+    report_table.add_row(
+        "SOX-404-INV: Concealed Inventory Shrinkage",
+        sh_status,
+        f"{shrinkage_res['flagged_shrinkage_count']} suspicious 14xxx credits to suspense/retained earnings"
+    )
+
+    # Replay Attack
+    rp_status = f"[bold red]{replay_res['duplicate_documents_count']} DUPLICATES[/bold red]" if replay_res["has_replay_attack"] else "[green]NORMAL[/green]"
+    report_table.add_row(
+        "SOX-404-STM: Document Replay / Duplicate IDs",
+        rp_status,
+        f"{replay_res['duplicate_documents_count']} duplicate document numbers across {replay_res['total_entries_checked']} entries"
+    )
+
     console.print(report_table)
+
+    # Optional precision/recall scoring against ground-truth manifest
+    if manifest and manifest.exists():
+        mdata = json.loads(manifest.read_text(encoding="utf-8"))
+        truth_ids = set()
+        for rec in mdata.get("anomalies", []):
+            truth_ids.update(rec.get("affected_entry_ids", []))
+
+        flagged_ids = set()
+        for cl in doa_res.get("clusters", []):
+            for eid in cl.get("affected_entry_ids", cl.get("entry_ids", [])):
+                flagged_ids.add(eid)
+        for item in off_hours_res.get("flagged_entries", []):
+            if item.get("entry_id"):
+                flagged_ids.add(item["entry_id"])
+        for item in pairings_res.get("pairings", []):
+            if item.get("entry_id"):
+                flagged_ids.add(item["entry_id"])
+        for item in wht_res.get("flagged_disbursements", []):
+            if item.get("entry_id"):
+                flagged_ids.add(item["entry_id"])
+        for item in phantom_res.get("flagged_invoices", []):
+            if item.get("entry_id"):
+                flagged_ids.add(item["entry_id"])
+        for item in shrinkage_res.get("flagged_entries", []):
+            if item.get("entry_id"):
+                flagged_ids.add(item["entry_id"])
+        dup_docs = set(replay_res.get("duplicate_document_numbers", []))
+        for e in entries:
+            if e.document_number in dup_docs:
+                flagged_ids.add(e.entry_id)
+
+        tp = len(truth_ids & flagged_ids)
+        fp = len(flagged_ids - truth_ids)
+        fn = len(truth_ids - flagged_ids)
+        precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
+        recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+        f1 = (2 * precision * recall / (precision + recall)) if (precision + recall) > 0 else 0.0
+
+        eval_table = Table(title="Ground-Truth Detection Accuracy vs Manifest", show_header=True, header_style="bold cyan")
+        eval_table.add_column("Metric", style="bold")
+        eval_table.add_column("Value", justify="right")
+        eval_table.add_row("Manifest Anomalous Entries", str(len(truth_ids)))
+        eval_table.add_row("Rule-Flagged Entry IDs", str(len(flagged_ids)))
+        eval_table.add_row("True Positives / FP / FN", f"{tp} / {fp} / {fn}")
+        eval_table.add_row("Precision / Recall / F1", f"{precision:.1%} / {recall:.1%} / {f1:.1%}")
+        console.print(eval_table)
 
 
 @app.command()
@@ -512,17 +603,18 @@ def benchmark(
 def gui(
     mode: str = typer.Option("web", "--mode", "-m", help="Interface mode: 'web' (modern browser app) or 'desktop' (native Windows window)"),
     port: int = typer.Option(8080, "--port", "-p", help="Port for web GUI server (used in web mode)"),
+    host: str = typer.Option("127.0.0.1", "--host", help="Bind host for web GUI server (use 0.0.0.0 inside containers)"),
     no_browser: bool = typer.Option(False, "--no-browser", help="Do not automatically open default web browser"),
 ):
     """Launches the user-friendly Graphical User Interface (Modern Web or Native Desktop)."""
     if mode.lower() == "desktop":
-        console.print("[bold cyan]Launching Synthetic General Ledger Fuzzer Native Desktop GUI...[/bold cyan]\n[italic magenta]Made with <3 by Atiqul-Akash | GitHub: Atiqul-Akash[/italic magenta]")
+        console.print("[bold cyan]Launching Synthetic General Ledger Fuzzer Native Desktop GUI v0.7.0...[/bold cyan]\n[italic magenta]Made with <3 by Atiqul-Akash | GitHub: Atiqul-Akash[/italic magenta]")
         from gl_fuzzer.desktop_gui import start_desktop_gui
         start_desktop_gui()
     else:
-        console.print(f"[bold cyan]Launching Synthetic General Ledger Fuzzer Modern Web GUI on port {port}...[/bold cyan]\n[italic magenta]Made with <3 by Atiqul-Akash | GitHub: Atiqul-Akash[/italic magenta]")
+        console.print(f"[bold cyan]Launching Synthetic General Ledger Fuzzer Modern Web GUI v0.7.0 on {host}:{port}...[/bold cyan]\n[italic magenta]Made with <3 by Atiqul-Akash | GitHub: Atiqul-Akash[/italic magenta]")
         from gl_fuzzer.web_gui import start_web_gui
-        start_web_gui(port=port, open_browser=not no_browser)
+        start_web_gui(port=port, open_browser=not no_browser, host=host)
 
 
 def _load_entries_from_file(path: Path) -> list[JournalEntry]:
@@ -681,6 +773,15 @@ def _load_entries_from_file(path: Path) -> list[JournalEntry]:
             else:
                 amount_val = Decimal(str(raw_amount))
 
+            def _opt_dec(val):
+                if val is None or val == "":
+                    return None
+                if isinstance(val, Decimal):
+                    return val
+                if isinstance(val, float):
+                    return Decimal(f"{val:.2f}")
+                return Decimal(str(val))
+
             entries_map[eid]["lines"].append(
                 LineItem(
                     line_id=row["line_id"],
@@ -691,12 +792,18 @@ def _load_entries_from_file(path: Path) -> list[JournalEntry]:
                     debit_credit=dc,
                     amount=amount_val,
                     currency=row.get("currency", "USD"),
+                    amount_local=_opt_dec(row.get("amount_local")),
+                    currency_local=row.get("currency_local") or row.get("currency", "USD"),
+                    amount_group=_opt_dec(row.get("amount_group")),
+                    currency_group=row.get("currency_group") or row.get("currency", "USD"),
                     posting_key=row.get("posting_key", "40"),
                     cost_center=row.get("cost_center") or None,
                     profit_center=row.get("profit_center") or None,
+                    segment=row.get("segment") or None,
                     vendor_id=row.get("vendor_id") or None,
                     customer_id=row.get("customer_id") or None,
                     trading_partner=row.get("trading_partner") or None,
+                    clearing_doc=row.get("clearing_doc") or None,
                     line_text=row.get("line_text", ""),
                     tax_code=row.get("tax_code") or None,
                 )
@@ -882,6 +989,21 @@ def cluster_management(
             if result == 0:
                 status_str = "[bold green]ONLINE [UP][/bold green]"
                 lat_str = f"{latency:.1f} ms"
+                if action == "probe":
+                    try:
+                        if port == 8000:
+                            req = urllib.request.Request(
+                                f"http://{host}:{port}/sap/opu/odata4/sap/api_journalentrycreaterequest/srvd_a2x/sap/journalentrycreaterequest/0001/",
+                                headers={"x-csrf-token": "fetch"},
+                            )
+                            with urllib.request.urlopen(req, timeout=1.5) as resp:
+                                csrf = resp.headers.get("x-csrf-token", "none")
+                                lat_str = f"{latency:.1f} ms | HTTP {resp.status} (CSRF={csrf[:12]})"
+                        elif port == 8080:
+                            with urllib.request.urlopen(f"http://{host}:{port}/api/status", timeout=1.5) as resp:
+                                lat_str = f"{latency:.1f} ms | HTTP {resp.status}"
+                    except Exception as probe_exc:
+                        lat_str = f"{latency:.1f} ms (HTTP probe err: {probe_exc})"
             else:
                 status_str = "[dim red]OFFLINE[/dim red]"
                 lat_str = "Port unreachable (run 'docker compose up -d')"
@@ -1412,8 +1534,129 @@ def run_fagl_fcv_cmd(
         )
     console.print(table)
 
+    out_dir.mkdir(parents=True, exist_ok=True)
+    pq_path, pq_hash = ParquetGLExporter.export(entries, out_dir / "fcv_feed.parquet")
+    csv_path, csv_hash = CSVGLExporter.export(entries, out_dir / "fcv_feed.csv")
+    console.print(f"[green]Exported FAGL_FCV artifacts:[/green] {pq_path} ({pq_hash[:12]}...) & {csv_path} ({csv_hash[:12]}...)")
+
+
+@app.command(name="apt-campaign")
+def apt_campaign_cmd(
+    campaign_type: str = typer.Option("INVENTORY_MAP_CREEP_AND_OBSOLESCENCE", "--type", "-t", help="APT campaign type"),
+    seed: int = typer.Option(42, "--seed", "-s", help="Random seed"),
+    out_dir: Path = typer.Option(Path("./output"), "--out-dir", "-o", help="Export directory"),
+):
+    """Orchestrates a multi-quarter adversarial financial APT campaign."""
+    from gl_fuzzer.campaigns import APTNarrativeOrchestrator, APTCampaignType
+    coa = ChartOfAccounts.create_default()
+    orch = APTNarrativeOrchestrator(coa=coa, seed=seed)
+    try:
+        ctype = APTCampaignType(campaign_type.upper())
+    except ValueError:
+        ctype = APTCampaignType.INVENTORY_MAP_CREEP_AND_OBSOLESCENCE
+    record, entries = orch.orchestrate_campaign(campaign_type=ctype)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    pq_path, _ = ParquetGLExporter.export(entries, out_dir / "apt_campaign.parquet")
+    json_path = out_dir / "apt_campaign_record.json"
+    json_path.write_text(record.model_dump_json(indent=2), encoding="utf-8")
+    console.print(f"[bold green]APT Campaign {record.campaign_id}:[/bold green] {len(entries)} vouchers (${record.total_illicit_volume:,.2f}) -> {pq_path}")
+
+
+@app.command(name="mdm-audit")
+def mdm_audit_cmd(
+    seed: int = typer.Option(42, "--seed", "-s", help="Random seed"),
+    inject: bool = typer.Option(True, "--inject/--no-inject", help="Inject Sybil, tampering & collusion anomalies"),
+):
+    """Runs deep Master Data Management integrity and policy drift screening."""
+    from gl_fuzzer.mdm import MasterDataManager
+    mdm = MasterDataManager.create_default(seed=seed)
+    if inject:
+        mdm.inject_sybil_vendor("VEND_001")
+        mdm.tamper_vendor_bank("VEND_002", tamper_date="2026-05-01")
+        mdm.inject_employee_collusion("EMP_001")
+    res = mdm.screen_mdm_anomalies()
+    console.print(json.dumps(res, indent=2))
+
+
+@app.command(name="remediate")
+def remediate_cmd(
+    finding_type: str = typer.Option("TAX_EVASION_ZERO_WHT", "--finding-type", "-t", help="Vulnerability type to remediate"),
+):
+    """Synthesizes ERP/SQL remediation patch and verifies closed-loop healing."""
+    from gl_fuzzer.remediation import RemediationAdvisor, HealingLoopRunner
+    patch = RemediationAdvisor.advise_for_finding({"finding_type": finding_type, "description": finding_type})
+    verif = HealingLoopRunner.verify_patch(patch)
+    console.print(json.dumps({"patch": patch.model_dump(mode="json"), "verification": verif.model_dump(mode="json")}, indent=2))
+
+
+@app.command(name="subledger-assets")
+def subledger_assets_cmd(
+    method: str = typer.Option("COMPONENT", "--method", "-m", help="Depreciation method"),
+    zombie: bool = typer.Option(False, "--zombie", help="Inject zombie asset depreciation after retirement"),
+):
+    """Runs Fixed Assets subledger lifecycle (IAS 16/36) and verifies double-entry balance."""
+    from gl_fuzzer.subledgers.fixed_assets import FixedAssetSubledger, DepreciationMethod, AssetComponent, ZombieAssetMutator
+    sub = FixedAssetSubledger()
+    try:
+        dep_m = DepreciationMethod(method.upper())
+    except ValueError:
+        dep_m = DepreciationMethod.STRAIGHT_LINE
+    comps = [AssetComponent(component_id="C1", description="Frame", cost=Decimal("60000"), useful_life_months=120)] if dep_m == DepreciationMethod.COMPONENT else []
+    asset, cap = sub.register_asset("CNC Lathe", Decimal("60000"), 60, "2026-01-01", depreciation_method=dep_m, components=comps)
+    dep = sub.calculate_monthly_depreciation(asset.asset_id, "2026-01-31")
+    vouchers = [v for v in (cap, dep) if v]
+    if zombie:
+        ret = sub.retire_asset(asset.asset_id, Decimal("10000"), "2026-02-15")
+        zom = ZombieAssetMutator.mutate(sub, asset.asset_id, "2026-03-31")
+        vouchers.extend([v for v in (ret, zom) if v])
+    console.print(f"[green]FixedAsset {asset.asset_id} ({dep_m.value}):[/green] Carrying={asset.carrying_value}, Vouchers={len(vouchers)}, Balanced={all(v.is_balanced for v in vouchers)}")
+
+
+@app.command(name="subledger-treasury")
+def subledger_treasury_cmd(
+    breach: bool = typer.Option(False, "--breach", help="Simulate covenant breach & suppression fraud"),
+):
+    """Runs IFRS 9 Treasury Debt EIR amortization and IRS derivative hedging check."""
+    from gl_fuzzer.subledgers.treasury import TreasurySubledger, FacilityType, CovenantSuppressionMutator
+    ts = TreasurySubledger()
+    fac, e1 = ts.issue_facility("FAC-01", FacilityType.CORPORATE_BOND, Decimal("500000"), Decimal("485000"), Decimal("0.05"), 60, "2026-01-01", "2031-01-01", effective_interest_rate=Decimal("0.058"))
+    e2 = ts.amortize_monthly_interest(fac.facility_id, "2026-01-31")
+    cov = ts.evaluate_covenants(Decimal("500000"), Decimal("100000") if breach else Decimal("250000"), Decimal("80000"), Decimal("25000"), Decimal("650000"), Decimal("400000"))
+    if breach:
+        _ = CovenantSuppressionMutator.mutate(ts, fac.facility_id, Decimal("100000"), "2026-02-28")
+    console.print(f"[green]Treasury {fac.facility_id}:[/green] Leverage={cov.leverage_ratio}, Compliant={not cov.is_breached}, Breaches={cov.breach_reasons}, Vouchers={len([e for e in (e1, e2) if e and e.is_balanced])}")
+
+
+@app.command(name="generate-docs")
+def generate_docs_cmd(
+    mismatch: str = typer.Option("NO_MISMATCH", "--mismatch", "-m", help="Mismatch type: NO_MISMATCH, OCR_AMOUNT_MISMATCH, IBAN_MISMATCH, GHOST_LINE_ITEM, POST_DATED_SIGNATURE"),
+    waybill: bool = typer.Option(False, "--waybill", help="Generate logistics Waybill PDF instead of invoice"),
+    out_dir: Path = typer.Option(Path("./output/docs"), "--out-dir", "-o", help="Destination directory"),
+):
+    """Generates pure-Python synthetic PDF 1.4 invoices or waybills."""
+    from gl_fuzzer.documents import DocumentMismatchType, FinancialPDFGenerator, MultimodalMismatchInjector
+    out_dir.mkdir(parents=True, exist_ok=True)
+    if waybill:
+        out_pdf = out_dir / "waybill.pdf"
+        res = FinancialPDFGenerator().generate_waybill_pdf("WB-2026-001", "SO-2026-100", "MAT-1001", Decimal("15"), "2026-04-01", out_pdf)
+    else:
+        batch = BaseSynthesisEngine(seed=42).generate_batch(target_entry_count=10)
+        try:
+            m_enum = DocumentMismatchType(mismatch.upper())
+        except ValueError:
+            m_enum = DocumentMismatchType.NO_MISMATCH
+        out_pdf = out_dir / f"invoice_{m_enum.value.lower()}.pdf"
+        res, _ = MultimodalMismatchInjector(seed=42).generate_invoice_for_entry(batch.entries[0], out_pdf, m_enum)
+    console.print(f"[bold green]Generated {res.document_type.value}:[/bold green] {res.file_path} ({res.file_size_bytes} bytes) | {res.mismatch_summary}")
+
+
+def main() -> None:
+    """Frozen-safe CLI entrypoint enabling multiprocessing on Windows."""
+    multiprocessing.freeze_support()
+    app()
+
 
 if __name__ == "__main__":
-    app()
+    main()
 
 

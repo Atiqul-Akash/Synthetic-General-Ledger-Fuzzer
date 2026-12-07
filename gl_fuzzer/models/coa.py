@@ -108,6 +108,7 @@ class ChartOfAccounts(BaseModel):
             # 3xxxx: Equity (Credit Normal)
             Account(code="30000", name="Common Stock", account_type=AccountType.EQUITY, normal_balance=NormalBalance.CREDIT),
             Account(code="31000", name="Additional Paid-in Capital", account_type=AccountType.EQUITY, normal_balance=NormalBalance.CREDIT),
+            Account(code="31500", name="Revaluation Surplus - PPE (OCI)", account_type=AccountType.EQUITY, normal_balance=NormalBalance.CREDIT),
             Account(code="32000", name="Accumulated Other Comprehensive Income - Cash Flow Hedges", account_type=AccountType.EQUITY, normal_balance=NormalBalance.CREDIT),
             Account(code="33000", name="Retained Earnings", account_type=AccountType.EQUITY, normal_balance=NormalBalance.CREDIT),
 
@@ -127,6 +128,7 @@ class ChartOfAccounts(BaseModel):
             Account(code="51000", name="Cost of Goods Sold - Labor", account_type=AccountType.EXPENSE, normal_balance=NormalBalance.DEBIT),
             Account(code="52000", name="Freight-in / Shipping Expense", account_type=AccountType.EXPENSE, normal_balance=NormalBalance.DEBIT),
             Account(code="52100", name="Purchase Price Variance - Materials", account_type=AccountType.EXPENSE, normal_balance=NormalBalance.DEBIT),
+            Account(code="52200", name="Invoice Quantity Variance", account_type=AccountType.EXPENSE, normal_balance=NormalBalance.DEBIT),
 
             # 6xxxx: Operating Expenses (Debit Normal)
             Account(code="61000", name="Salaries & Wages Expense", account_type=AccountType.EXPENSE, normal_balance=NormalBalance.DEBIT),

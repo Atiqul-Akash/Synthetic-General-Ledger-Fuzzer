@@ -37,11 +37,13 @@ class BenfordSkewMutator(BaseAnomalyMutator):
         injection_rate: float = 0.08,
     ) -> List[AnomalyRecord]:
         records: List[AnomalyRecord] = []
-        if not batch.entries:
+        if not batch.entries or injection_rate <= 0.0:
             return records
 
         base_len = getattr(context, "base_entry_count", 0) or len(batch.entries)
-        target_count = max(1, int(base_len * injection_rate))
+        target_count = self.resolve_count(base_len * injection_rate, context)
+        if target_count <= 0:
+            return records
         # Select balanced candidate entries that are not yet flagged as anomalous
         candidates = [e for e in batch.entries if not e.is_anomaly and len(e.lines) == 2]
         if not candidates:

@@ -145,7 +145,7 @@ class ExternalAPIProvider(BaseLLMProvider):
 
         headers = {
             "Content-Type": "application/json",
-            "User-Agent": "Synthetic-GL-Fuzzer/0.5",
+            "User-Agent": "Synthetic-GL-Fuzzer/0.7.0",
         }
         payload: Dict[str, Any] = {}
 
@@ -173,6 +173,19 @@ class ExternalAPIProvider(BaseLLMProvider):
                 "system": system_prompt or "",
                 "max_tokens": self.config.max_tokens,
             }
+
+        elif self.config.provider == LLMProviderType.GEMINI:
+            if self.config.api_key:
+                headers["x-goog-api-key"] = self.config.api_key
+            payload = {
+                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                "generationConfig": {
+                    "temperature": self.config.temperature,
+                    "maxOutputTokens": self.config.max_tokens,
+                },
+            }
+            if system_prompt:
+                payload["systemInstruction"] = {"parts": [{"text": system_prompt}]}
 
         elif self.config.provider == LLMProviderType.OLLAMA:
             payload = {
@@ -204,6 +217,8 @@ class ExternalAPIProvider(BaseLLMProvider):
                     return resp_data["choices"][0]["message"]["content"]
                 elif self.config.provider == LLMProviderType.ANTHROPIC:
                     return resp_data["content"][0]["text"]
+                elif self.config.provider == LLMProviderType.GEMINI:
+                    return resp_data["candidates"][0]["content"]["parts"][0]["text"]
                 elif self.config.provider == LLMProviderType.OLLAMA:
                     return resp_data["response"]
                 elif "text" in resp_data:

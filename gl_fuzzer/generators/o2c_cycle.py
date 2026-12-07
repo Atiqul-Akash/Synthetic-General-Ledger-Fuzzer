@@ -192,7 +192,8 @@ class O2CCycleGenerator:
             snap_to_payment_run=False,
             rng=self.rng,
         )
-        pay_date = min(sampled_pay_date, self.calendar.end_date) if sampled_pay_date else min(bill_date + timedelta(days=delay_days), self.calendar.end_date)
+        raw_pay_date = min(sampled_pay_date, self.calendar.end_date) if sampled_pay_date else min(bill_date + timedelta(days=delay_days), self.calendar.end_date)
+        pay_date = self.calendar.snap_to_weekday(raw_pay_date)
         pay_time = self.calendar.normal_business_time()
         pay_dt = f"{pay_date.isoformat()}T{pay_time.isoformat()}Z"
         pay_id = f"DOC_CR_{uuid.uuid4().hex[:8].upper()}"
@@ -363,7 +364,8 @@ class O2CCycleGenerator:
                 snap_to_payment_run=False,
                 rng=self.rng,
             )
-            pay_date = min(sampled_pay_date, self.calendar.end_date) if sampled_pay_date else min(bill_date + timedelta(days=delay_days), self.calendar.end_date)
+            raw_pay_date = min(sampled_pay_date, self.calendar.end_date) if sampled_pay_date else min(bill_date + timedelta(days=delay_days), self.calendar.end_date)
+            pay_date = self.calendar.snap_to_weekday(raw_pay_date)
             doc_date = pay_date.isoformat()
             f_year = pay_date.year
             f_period = pay_date.month

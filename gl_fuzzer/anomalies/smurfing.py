@@ -36,8 +36,12 @@ class SmurfingMutator(BaseAnomalyMutator):
         injection_rate: float = 0.05,
     ) -> List[AnomalyRecord]:
         records: List[AnomalyRecord] = []
+        if injection_rate <= 0.0:
+            return records
         base_len = getattr(context, "base_entry_count", 0) or len(batch.entries)
-        num_clusters = max(1, int(base_len * injection_rate / 4))
+        num_clusters = self.resolve_count(base_len * injection_rate / 4.0, context)
+        if num_clusters <= 0:
+            return records
 
         target_vendors = ["VEND_CORRUPT_701", "VEND_SHELL_992", "VEND_SPLIT_404"]
 

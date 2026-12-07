@@ -1,23 +1,53 @@
-"""User-friendly interactive launcher for the Synthetic General Ledger Fuzzer."""
+"""User-friendly interactive launcher for the Synthetic General Ledger Fuzzer v0.7.0."""
 
 from __future__ import annotations
 
-import sys
-import subprocess
+import multiprocessing
 from pathlib import Path
+import subprocess
+import sys
 
 
-def print_banner():
+def ensure_runtime_ready() -> None:
+    """Auto-bootstrap virtual environment if missing dependencies when invoked from source."""
+    if getattr(sys, "frozen", False):
+        return
+    try:
+        import numpy  # noqa: F401
+        import pyarrow  # noqa: F401
+        import polars  # noqa: F401
+        import pydantic  # noqa: F401
+        import scipy  # noqa: F401
+        import rich  # noqa: F401
+        import typer  # noqa: F401
+        return
+    except ImportError:
+        pass
+
+    root = Path(__file__).resolve().parent
+    from bootstrap import bootstrap_environment
+
+    print("[GL-Fuzzer] Missing runtime dependencies detected. Running automatic setup...")
+    py_exe = bootstrap_environment(root, include_dev=True)
+    if Path(py_exe).resolve() != Path(sys.executable).resolve():
+        res = subprocess.run([str(py_exe), str(Path(__file__).resolve()), *sys.argv[1:]])
+        sys.exit(res.returncode)
+
+
+def print_banner() -> None:
     print(r"""
 ===============================================================================
-              SYNTHETIC GENERAL LEDGER (GL) FUZZER
+          SYNTHETIC GENERAL LEDGER (GL) FUZZER v0.7.0
        Double-Entry Accounting Synthesis & Calibrated Anomaly Studio
             Made with <3 by Atiqul-Akash | GitHub: Atiqul-Akash
 ===============================================================================
 """)
 
 
-def main():
+def main() -> None:
+    multiprocessing.freeze_support()
+    ensure_runtime_ready()
+
     if len(sys.argv) > 1:
         arg = sys.argv[1].lower()
         if arg in ("--web", "-w", "web"):
@@ -34,11 +64,11 @@ def main():
 
     print_banner()
     print("Select an option to launch:")
-    print("  [1] Modern Web GUI (Interactive Dashboard in Browser - Recommended)")
-    print("  [2] Native Windows Desktop GUI (Offline Window)")
+    print("  [1] Modern Web GUI (Interactive Offline Studio - Recommended)")
+    print("  [2] Native Windows Desktop GUI (9-Tab Tkinter Workspace)")
     print("  [3] Generate 1,000 Sample Ledger Entries (Parquet, CSV, SAP BSEG, ACDOCA)")
     print("  [4] Run SOX-404 Forensic Audit on Generated Dataset")
-    print("  [5] Run Complete Automated Test Suite (pytest - 291 tests)")
+    print("  [5] Run Complete Automated Test Suite (pytest)")
     print("  [6] Exit")
     print()
 
@@ -79,7 +109,7 @@ def main():
             "--manifest", "./output/ground_truth_manifest.json"
         ])
     elif choice == "5":
-        print("\nRunning automated tests (228 tests)...")
+        print("\nRunning automated pytest verification suite...")
         subprocess.run([sys.executable, "-m", "pytest", "-v"])
     elif choice == "6":
         print("Goodbye!")

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 import random
@@ -34,6 +35,7 @@ class MultimodalMismatchInjector:
         total_amt = entry.total_debits
         vendor_name = entry.header_text or "Apex Logistics Corporation"
         inv_num = entry.reference or f"INV-{entry.document_number}"
+        doc_currency = entry.lines[0].currency if entry.lines else "USD"
 
         items = [
             DocumentItemLine(
@@ -53,7 +55,7 @@ class MultimodalMismatchInjector:
             vendor_routing="021000021",
             vendor_account="123456789",
             customer_name=f"Enterprise Legal Entity {entry.company_code}",
-            currency="USD",
+            currency=doc_currency,
             items=items,
             subtotal=total_amt,
             tax_rate=Decimal("0.00"),
@@ -85,6 +87,40 @@ class MultimodalMismatchInjector:
             )
             entry.is_anomaly = True
             entry.anomaly_ids.append("IBAN_MISMATCH")
+
+        elif mismatch == DocumentMismatchType.GHOST_LINE_ITEM:
+            ghost_amt = Decimal("1750.00")
+            inv_data.items.append(
+                DocumentItemLine(
+                    item_no=2,
+                    description="Uncontracted Expedited Consulting Surcharge",
+                    quantity=Decimal("1"),
+                    unit_price=ghost_amt,
+                    total_price=ghost_amt,
+                )
+            )
+            inv_data.subtotal = total_amt + ghost_amt
+            inv_data.total_amount = total_amt + ghost_amt
+            inv_data.mismatch_details = (
+                f"Ghost Line Item: PDF invoice includes unrecorded line #2 ({doc_currency} {ghost_amt:,.2f}) "
+                f"inflating total to {inv_data.total_amount:,.2f} vs GL voucher {total_amt:,.2f}"
+            )
+            entry.is_anomaly = True
+            entry.anomaly_ids.append("GHOST_LINE_ITEM")
+
+        elif mismatch == DocumentMismatchType.POST_DATED_SIGNATURE:
+            try:
+                post_dt = date.fromisoformat(entry.posting_date)
+                signed_date = (post_dt + timedelta(days=14)).isoformat()
+            except ValueError:
+                signed_date = "2026-12-31"
+            inv_data.invoice_date = signed_date
+            inv_data.mismatch_details = (
+                f"Post-Dated Approval: Document dated/countersigned {signed_date} "
+                f"14 days AFTER GL posting date {entry.posting_date}"
+            )
+            entry.is_anomaly = True
+            entry.anomaly_ids.append("POST_DATED_SIGNATURE")
 
         doc_result = self.pdf_gen.generate_invoice_pdf(inv_data, output_pdf_path)
         return doc_result, entry

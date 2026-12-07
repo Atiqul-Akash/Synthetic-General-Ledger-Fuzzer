@@ -31,18 +31,21 @@ class RelationalLedgerTarget(ERPExecutionTarget):
             );
 
             CREATE TABLE IF NOT EXISTS journal_entries (
-                document_number TEXT PRIMARY KEY,
                 company_code TEXT NOT NULL,
                 fiscal_year INTEGER NOT NULL,
+                document_number TEXT NOT NULL,
                 fiscal_period INTEGER NOT NULL,
                 posting_date TEXT NOT NULL,
                 document_type TEXT NOT NULL,
                 header_text TEXT,
-                reference TEXT
+                reference TEXT,
+                PRIMARY KEY (company_code, fiscal_year, document_number)
             );
 
             CREATE TABLE IF NOT EXISTS line_items (
                 line_id TEXT PRIMARY KEY,
+                company_code TEXT NOT NULL,
+                fiscal_year INTEGER NOT NULL,
                 document_number TEXT NOT NULL,
                 line_number INTEGER NOT NULL,
                 account_code TEXT NOT NULL,
@@ -50,7 +53,8 @@ class RelationalLedgerTarget(ERPExecutionTarget):
                 amount NUMERIC NOT NULL CHECK(amount > 0),
                 currency TEXT NOT NULL,
                 cost_center TEXT,
-                FOREIGN KEY (document_number) REFERENCES journal_entries(document_number),
+                FOREIGN KEY (company_code, fiscal_year, document_number)
+                    REFERENCES journal_entries(company_code, fiscal_year, document_number),
                 FOREIGN KEY (account_code) REFERENCES chart_of_accounts(account_code)
             );
         """)
@@ -88,6 +92,20 @@ class RelationalLedgerTarget(ERPExecutionTarget):
         try:
             cur.execute(f"SAVEPOINT {savepoint_name};")
 
+            # Check 0: Reject zero-line entries
+            if not entry.lines:
+                cur.execute(f"ROLLBACK TO SAVEPOINT {savepoint_name};")
+                elapsed_ms = max(1, int((time.perf_counter() - start) * 1000))
+                return TargetExecutionResult(
+                    entry_id=entry.entry_id,
+                    status=TargetStatus.REJECTED_VALIDATION,
+                    status_code=400,
+                    error_code="SAP_F5_019",
+                    error_message="Journal entry must contain at least one debit and credit line item",
+                    response_ms=elapsed_ms,
+                    payload_hash=payload_hash,
+                )
+
             # Check 1: Invariant balance check before SQL commit
             if not entry.is_balanced:
                 cur.execute(f"ROLLBACK TO SAVEPOINT {savepoint_name};")
@@ -105,13 +123,13 @@ class RelationalLedgerTarget(ERPExecutionTarget):
             # Insert Header
             cur.execute(
                 """
-                INSERT INTO journal_entries (document_number, company_code, fiscal_year, fiscal_period, posting_date, document_type, header_text, reference)
+                INSERT INTO journal_entries (company_code, fiscal_year, document_number, fiscal_period, posting_date, document_type, header_text, reference)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?);
                 """,
                 (
-                    entry.document_number,
                     entry.company_code,
                     entry.fiscal_year,
+                    entry.document_number,
                     entry.fiscal_period,
                     entry.posting_date,
                     entry.document_type.value,
@@ -124,11 +142,13 @@ class RelationalLedgerTarget(ERPExecutionTarget):
             for line in entry.lines:
                 cur.execute(
                     """
-                    INSERT INTO line_items (line_id, document_number, line_number, account_code, debit_credit, amount, currency, cost_center)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+                    INSERT INTO line_items (line_id, company_code, fiscal_year, document_number, line_number, account_code, debit_credit, amount, currency, cost_center)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
                     """,
                     (
                         line.line_id,
+                        entry.company_code,
+                        entry.fiscal_year,
                         entry.document_number,
                         line.line_number,
                         line.account_code,

@@ -44,81 +44,22 @@ def _worker_write_parquet_partition(
     company_code: Optional[str] = None,
 ) -> str:
     """Worker function that synthesizes and writes Parquet directly to disk (zero-copy IPC)."""
+    from gl_fuzzer.exporters.parquet_exporter import ParquetGLExporter
+
     entries = _worker_generate_chunk(worker_id, chunk_count, worker_seed, company_code)
 
-    rows = []
-    for entry in entries:
-        for line in entry.lines:
-            rows.append({
-                "entry_id": entry.entry_id,
-                "batch_id": entry.batch_id,
-                "company_code": entry.company_code,
-                "fiscal_year": entry.fiscal_year,
-                "fiscal_period": entry.fiscal_period,
-                "document_type": entry.document_type.value,
-                "document_number": entry.document_number,
-                "posting_date": entry.posting_date,
-                "document_date": entry.document_date,
-                "reference": entry.reference or "",
-                "business_cycle": entry.business_cycle,
-                "line_id": line.line_id,
-                "line_number": line.line_number,
-                "account_code": line.account_code,
-                "account_name": line.account_name,
-                "debit_credit": line.debit_credit.value,
-                "amount": float(line.amount),
-                "posting_key": line.posting_key or "",
-                "tax_code": line.tax_code or "",
-                "clearing_doc": line.clearing_doc or "",
-                "currency": line.currency,
-                "amount_local": float(line.amount_local) if line.amount_local is not None else float(line.amount),
-                "currency_local": line.currency_local,
-                "amount_group": float(line.amount_group) if line.amount_group is not None else float(line.amount),
-                "currency_group": line.currency_group,
-                "cost_center": line.cost_center or "",
-                "vendor_id": line.vendor_id or "",
-                "customer_id": line.customer_id or "",
-                "is_anomaly": entry.is_anomaly,
-            })
+    rows = [
+        ParquetGLExporter.to_gl_row(entry, line)
+        for entry in entries
+        for line in entry.lines
+    ]
 
     if rows:
-        table = pa.Table.from_pylist(rows)
+        table = pa.Table.from_pylist(rows, schema=ParquetGLExporter.GL_SCHEMA)
     else:
-        # Empty schema table
-        schema = pa.schema([
-            ("entry_id", pa.string()),
-            ("batch_id", pa.string()),
-            ("company_code", pa.string()),
-            ("fiscal_year", pa.int64()),
-            ("fiscal_period", pa.int64()),
-            ("document_type", pa.string()),
-            ("document_number", pa.string()),
-            ("posting_date", pa.string()),
-            ("document_date", pa.string()),
-            ("reference", pa.string()),
-            ("business_cycle", pa.string()),
-            ("line_id", pa.string()),
-            ("line_number", pa.int64()),
-            ("account_code", pa.string()),
-            ("account_name", pa.string()),
-            ("debit_credit", pa.string()),
-            ("amount", pa.float64()),
-            ("posting_key", pa.string()),
-            ("tax_code", pa.string()),
-            ("clearing_doc", pa.string()),
-            ("currency", pa.string()),
-            ("amount_local", pa.float64()),
-            ("currency_local", pa.string()),
-            ("amount_group", pa.float64()),
-            ("currency_group", pa.string()),
-            ("cost_center", pa.string()),
-            ("vendor_id", pa.string()),
-            ("customer_id", pa.string()),
-            ("is_anomaly", pa.bool_()),
-        ])
-        table = pa.Table.from_batches([], schema=schema)
+        table = pa.Table.from_batches([], schema=ParquetGLExporter.GL_SCHEMA)
 
-    pq.write_table(table, partition_path_str, compression="SNAPPY")
+    pq.write_table(table, partition_path_str, compression="snappy")
     return partition_path_str
 
 

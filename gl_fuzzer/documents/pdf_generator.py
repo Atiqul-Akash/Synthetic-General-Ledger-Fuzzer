@@ -25,110 +25,47 @@ class MinimalPDFBuilder:
         self.objects.append(content)
         return len(self.objects)
 
-    def build_invoice_pdf(self, invoice: SyntheticInvoiceData, output_path: Path) -> int:
-        """Renders standard invoice layout into a compliant PDF 1.4 binary file."""
-        # Sanitize text lines for PDF text string literal
-        def _esc(s: str) -> str:
-            return s.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+    @staticmethod
+    def _esc(s: str) -> str:
+        return s.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
 
-        # Text stream commands (Coordinates: 0,0 is bottom-left; 612x792 is Letter)
-        cmds: List[str] = [
-            "BT",
-            # Header
-            "/F1 18 Tf",
-            "50 740 Td",
-            f"({_esc(invoice.vendor_name.upper())}) Tj",
-            "/F2 9 Tf",
-            "0 -16 Td",
-            f"(Tax ID / EIN: {_esc(invoice.vendor_tax_id)}) Tj",
-            "0 -12 Td",
-            f"(Bank Wire Routing: {_esc(invoice.vendor_routing)} | Account: {_esc(invoice.vendor_account)}) Tj",
-            # Invoice Info Box
-            "/F1 14 Tf",
-            "340 28 Td",  # Move right
-            f"(COMMERCIAL INVOICE) Tj",
-            "/F2 10 Tf",
-            "0 -16 Td",
-            f"(Invoice Number: {_esc(invoice.invoice_number)}) Tj",
-            "0 -14 Td",
-            f"(Invoice Date: {_esc(invoice.invoice_date)}) Tj",
-            "0 -14 Td",
-            f"(Payment Terms: Net 30 Days) Tj",
-            # Bill To
-            "/F1 11 Tf",
-            "-340 -40 Td",
-            "(BILLED TO:) Tj",
-            "/F2 10 Tf",
-            "0 -14 Td",
-            f"({_esc(invoice.customer_name)}) Tj",
-            # Table Header
-            "/F1 10 Tf",
-            "0 -30 Td",
-            "(#   Description                                      Qty    Unit Price        Total) Tj",
-            "/F2 9 Tf",
-            "0 -6 Td",
-            "(--------------------------------------------------------------------------------------------------) Tj",
+    @staticmethod
+    def _curr_prefix(currency: str) -> str:
+        c = (currency or "USD").upper()
+        return "$" if c == "USD" else f"{c} "
+
+    @staticmethod
+    def _assemble_pdf(page_streams: List[bytes], output_path: Path) -> int:
+        """Compiles one or more Content streams into a multi-page PDF 1.4 file."""
+        # Obj 1: Catalog, Obj 2: Pages, Obj 3: Courier-Bold, Obj 4: Courier
+        num_pages = len(page_streams)
+        page_obj_ids = [5 + i * 2 for i in range(num_pages)]
+        kids_str = " ".join(f"{pid} 0 R" for pid in page_obj_ids)
+
+        objs: List[bytes] = [
+            b"<< /Type /Catalog /Pages 2 0 R >>",
+            f"<< /Type /Pages /Kids [{kids_str}] /Count {num_pages} >>".encode("latin1"),
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold >>",
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>",
         ]
 
-        # Item rows
-        curr_y_step = -16
-        for item in invoice.items:
-            desc_pad = f"{item.description:<42}"[:42]
-            line_str = f"{item.item_no:<3} {desc_pad} {item.quantity:>4}  ${item.unit_price:>10.2f}  ${item.total_price:>11.2f}"
-            cmds.extend([
-                f"0 {curr_y_step} Td",
-                f"({_esc(line_str)}) Tj",
-            ])
+        for i, stream_data in enumerate(page_streams):
+            stream_id = page_obj_ids[i] + 1
+            page_obj = (
+                f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+                f"/Contents {stream_id} 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>"
+            ).encode("latin1")
+            stream_obj = f"<< /Length {len(stream_data)} >>\nstream\n".encode("latin1") + stream_data + b"\nendstream"
+            objs.append(page_obj)
+            objs.append(stream_obj)
 
-        # Subtotal and Total
-        cmds.extend([
-            "0 -10 Td",
-            "(--------------------------------------------------------------------------------------------------) Tj",
-            "/F2 10 Tf",
-            f"240 -18 Td",
-            f"(Subtotal:      ${invoice.subtotal:>12.2f}) Tj",
-            f"0 -14 Td",
-            f"(Sales Tax:     ${invoice.tax_amount:>12.2f}) Tj",
-            "/F1 12 Tf",
-            f"0 -18 Td",
-            f"(TOTAL DUE:     ${invoice.total_amount:>12.2f} {invoice.currency}) Tj",
-            # Footer notice
-            "/F2 8 Tf",
-            "-240 -50 Td",
-            "(Please remit payment according to wire instructions above. Electronic processing standard RFC-4180.) Tj",
-            "ET",
-        ])
-
-        stream_data = "\n".join(cmds).encode("latin1", errors="replace")
-        stream_len = len(stream_data)
-
-        # PDF Object Assembly
-        # Obj 1: Catalog
-        # Obj 2: Pages
-        # Obj 3: Page
-        # Obj 4: Content Stream
-        # Obj 5: Font Bold (Courier-Bold for exact monospace column alignment)
-        # Obj 6: Font Regular (Courier)
-        obj1 = b"<< /Type /Catalog /Pages 2 0 R >>"
-        obj2 = b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>"
-        obj3 = (
-            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
-            b"/Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>"
-        )
-        obj4 = f"<< /Length {stream_len} >>\nstream\n".encode("latin1") + stream_data + b"\nendstream"
-        obj5 = b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold >>"
-        obj6 = b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>"
-
-        objs = [obj1, obj2, obj3, obj4, obj5, obj6]
-
-        # Build output binary with xref table
         header = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n"
         body = bytearray(header)
         offsets = []
 
-        for i, obj in enumerate(objs, 1):
+        for idx, obj in enumerate(objs, 1):
             offsets.append(len(body))
-            body.extend(f"{i} 0 obj\n".encode("latin1"))
+            body.extend(f"{idx} 0 obj\n".encode("latin1"))
             body.extend(obj)
             body.extend(b"\nendobj\n")
 
@@ -148,6 +85,142 @@ class MinimalPDFBuilder:
             f.write(body)
 
         return len(body)
+
+    def build_invoice_pdf(self, invoice: SyntheticInvoiceData, output_path: Path) -> int:
+        """Renders standard invoice layout (with multi-page overflow pagination) into PDF 1.4."""
+        _esc = self._esc
+        cpfx = self._curr_prefix(invoice.currency)
+        items_per_page = 24
+        item_chunks = [
+            invoice.items[i:i + items_per_page]
+            for i in range(0, max(1, len(invoice.items)), items_per_page)
+        ]
+
+        page_streams: List[bytes] = []
+        total_pages = len(item_chunks)
+
+        for p_idx, chunk in enumerate(item_chunks):
+            cmds: List[str] = ["BT"]
+            if p_idx == 0:
+                cmds.extend([
+                    "/F1 18 Tf",
+                    "50 740 Td",
+                    f"({_esc(invoice.vendor_name.upper())}) Tj",
+                    "/F2 9 Tf",
+                    "0 -16 Td",
+                    f"(Tax ID / EIN: {_esc(invoice.vendor_tax_id)}) Tj",
+                    "0 -12 Td",
+                    f"(Bank Wire Routing: {_esc(invoice.vendor_routing)} | Account: {_esc(invoice.vendor_account)}) Tj",
+                    "/F1 14 Tf",
+                    "340 28 Td",
+                    "(COMMERCIAL INVOICE) Tj",
+                    "/F2 10 Tf",
+                    "0 -16 Td",
+                    f"(Invoice Number: {_esc(invoice.invoice_number)}) Tj",
+                    "0 -14 Td",
+                    f"(Invoice Date: {_esc(invoice.invoice_date)}) Tj",
+                    "0 -14 Td",
+                    "(Payment Terms: Net 30 Days) Tj",
+                    "/F1 11 Tf",
+                    "-340 -40 Td",
+                    "(BILLED TO:) Tj",
+                    "/F2 10 Tf",
+                    "0 -14 Td",
+                    f"({_esc(invoice.customer_name)}) Tj",
+                    "/F1 10 Tf",
+                    "0 -30 Td",
+                ])
+            else:
+                cmds.extend([
+                    "/F1 12 Tf",
+                    "50 740 Td",
+                    f"(COMMERCIAL INVOICE CONT. - {_esc(invoice.invoice_number)} (Page {p_idx + 1}/{total_pages})) Tj",
+                    "/F1 10 Tf",
+                    "0 -28 Td",
+                ])
+
+            cmds.extend([
+                "(#   Description                                      Qty    Unit Price        Total) Tj",
+                "/F2 9 Tf",
+                "0 -6 Td",
+                "(--------------------------------------------------------------------------------------------------) Tj",
+            ])
+
+            for item in chunk:
+                desc_pad = f"{item.description:<42}"[:42]
+                u_str = f"{cpfx}{item.unit_price:.2f}"
+                t_str = f"{cpfx}{item.total_price:.2f}"
+                line_str = f"{item.item_no:<3} {desc_pad} {item.quantity:>4}  {u_str:>12}  {t_str:>13}"
+                cmds.extend([
+                    "0 -16 Td",
+                    f"({_esc(line_str)}) Tj",
+                ])
+
+            if p_idx == total_pages - 1:
+                sub_str = f"{cpfx}{invoice.subtotal:.2f}"
+                tax_str = f"{cpfx}{invoice.tax_amount:.2f}"
+                tot_str = f"{cpfx}{invoice.total_amount:.2f}"
+                cmds.extend([
+                    "0 -10 Td",
+                    "(--------------------------------------------------------------------------------------------------) Tj",
+                    "/F2 10 Tf",
+                    "240 -18 Td",
+                    f"(Subtotal:      {sub_str:>13}) Tj",
+                    "0 -14 Td",
+                    f"(Sales Tax:     {tax_str:>13}) Tj",
+                    "/F1 12 Tf",
+                    "0 -18 Td",
+                    f"(TOTAL DUE:     {tot_str:>13} {invoice.currency}) Tj",
+                    "/F2 8 Tf",
+                    "-240 -50 Td",
+                    "(Please remit payment according to wire instructions above. Electronic processing standard RFC-4180.) Tj",
+                ])
+            cmds.append("ET")
+            page_streams.append("\n".join(cmds).encode("latin1", errors="replace"))
+
+        return self._assemble_pdf(page_streams, output_path)
+
+    def build_waybill_pdf(
+        self,
+        waybill_number: str,
+        so_or_po_ref: str,
+        material_number: str,
+        quantity: Decimal,
+        shipping_date: str,
+        origin: str,
+        destination: str,
+        output_path: Path,
+    ) -> int:
+        """Renders a logistics Bill of Lading / Waybill document into PDF 1.4."""
+        _esc = self._esc
+        cmds = [
+            "BT",
+            "/F1 16 Tf",
+            "50 740 Td",
+            "(LOGISTICS DELIVERY WAYBILL / BILL OF LADING) Tj",
+            "/F2 10 Tf",
+            "0 -24 Td",
+            f"(Waybill Document:   {_esc(waybill_number)}) Tj",
+            "0 -16 Td",
+            f"(Order Reference:    {_esc(so_or_po_ref)}) Tj",
+            "0 -16 Td",
+            f"(Dispatch Date:      {_esc(shipping_date)}) Tj",
+            "0 -16 Td",
+            f"(Origin Plant:       {_esc(origin)}) Tj",
+            "0 -16 Td",
+            f"(Destination:        {_esc(destination)}) Tj",
+            "0 -24 Td",
+            "(--------------------------------------------------------------------------------) Tj",
+            "/F1 10 Tf",
+            "0 -16 Td",
+            f"(Material SKU: {_esc(material_number)}    Dispatched Qty: {quantity}) Tj",
+            "/F2 9 Tf",
+            "0 -24 Td",
+            "(Carrier Certification: Goods inspected and loaded in sealed container.) Tj",
+            "ET",
+        ]
+        stream_data = "\n".join(cmds).encode("latin1", errors="replace")
+        return self._assemble_pdf([stream_data], output_path)
 
 
 class FinancialPDFGenerator:
@@ -175,4 +248,35 @@ class FinancialPDFGenerator:
             is_mismatched=is_mismatched,
             mismatch_type=invoice_data.mismatch_type,
             mismatch_summary=summary,
+        )
+
+    def generate_waybill_pdf(
+        self,
+        waybill_number: str,
+        so_or_po_ref: str,
+        material_number: str,
+        quantity: Decimal,
+        shipping_date: str,
+        output_file: Path,
+        origin: str = "PLANT-1000-US",
+        destination: str = "CUST-DOCK-01",
+    ) -> SyntheticDocumentResult:
+        """Generates a compliant logistics Waybill / Goods Movement PDF artifact."""
+        size_bytes = self.builder.build_waybill_pdf(
+            waybill_number=waybill_number,
+            so_or_po_ref=so_or_po_ref,
+            material_number=material_number,
+            quantity=quantity,
+            shipping_date=shipping_date,
+            origin=origin,
+            destination=destination,
+            output_path=output_file,
+        )
+        return SyntheticDocumentResult(
+            document_type=DocumentArtifactType.WAYBILL_PDF,
+            file_path=output_file,
+            file_size_bytes=size_bytes,
+            is_mismatched=False,
+            mismatch_type=DocumentMismatchType.NO_MISMATCH,
+            mismatch_summary=f"Waybill {waybill_number} matching {so_or_po_ref} ({material_number} x {quantity}).",
         )

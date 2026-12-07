@@ -48,6 +48,8 @@ class AnomalyPipeline:
     ) -> List[AnomalyRecord]:
         if not batch.entries:
             return []
+        if overall_anomaly_rate <= 0.0 and not rates_per_type:
+            return []
 
         all_records: List[AnomalyRecord] = []
         self.context.base_entry_count = len(batch.entries)
@@ -55,20 +57,39 @@ class AnomalyPipeline:
 
         # Determine individual mutator rates (distributed evenly if not explicitly specified)
         default_per_mutator = overall_anomaly_rate / max(1, len(self.mutators))
+        expected_total = self.context.base_entry_count * overall_anomaly_rate
+        self.context.strict_budget = (rates_per_type is None) and (expected_total < 8.0)
 
-        for mutator in self.mutators:
-            rate = rates.get(
-                mutator.anomaly_type,
-                rates.get(
-                    mutator.anomaly_type.value,
-                    rates.get(mutator.anomaly_type.name, default_per_mutator),
-                ),
-            )
-            if rate <= 0.0:
-                continue
+        try:
+            for mutator in self.mutators:
+                rate = rates.get(
+                    mutator.anomaly_type,
+                    rates.get(
+                        mutator.anomaly_type.value,
+                        rates.get(mutator.anomaly_type.name, default_per_mutator),
+                    ),
+                )
+                if rate <= 0.0:
+                    continue
 
-            records = mutator.mutate(batch=batch, context=self.context, injection_rate=rate)
-            all_records.extend(records)
+                records = mutator.mutate(batch=batch, context=self.context, injection_rate=rate)
+                all_records.extend(records)
+
+            # Guarantee at least 1 signal when requested target clearly expects >= 1 entry
+            if (
+                not all_records
+                and not rates_per_type
+                and overall_anomaly_rate > 0.0
+                and round(self.context.base_entry_count * overall_anomaly_rate) >= 1
+            ):
+                light_mutators = [
+                    m for m in self.mutators if m.anomaly_type in (AnomalyType.OFF_HOURS_GHOST_ENTRY, AnomalyType.ANOMALOUS_ACCOUNT_PAIRING, AnomalyType.BENFORD_SKEW)
+                ] or self.mutators
+                chosen = light_mutators[int(self.rng.integers(0, len(light_mutators)))]
+                self.context.strict_budget = False
+                all_records.extend(chosen.mutate(batch=batch, context=self.context, injection_rate=overall_anomaly_rate))
+        finally:
+            self.context.strict_budget = False
 
         # Guarantee chronologically interleaved timeline across base and appended anomalies
         batch.entries.sort(key=lambda e: (e.posting_date or "", getattr(e, "entry_time", "00:00:00") or "00:00:00"))

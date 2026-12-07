@@ -6,6 +6,12 @@ __pycache__/
 # C extensions
 *.so
 
+# Virtual environments & offline packaging caches
+.venv/
+venv/
+.runtime/
+wheelhouse/
+
 # Distribution / packaging
 .Python
 build/

@@ -39,8 +39,12 @@ class GhostEntriesMutator(BaseAnomalyMutator):
         injection_rate: float = 0.05,
     ) -> List[AnomalyRecord]:
         records: List[AnomalyRecord] = []
+        if injection_rate <= 0.0:
+            return records
         base_len = getattr(context, "base_entry_count", 0) or len(batch.entries)
-        num_entries = max(1, int(base_len * injection_rate))
+        num_entries = self.resolve_count(base_len * injection_rate, context)
+        if num_entries <= 0:
+            return records
         company_code = batch.entries[0].company_code if batch.entries else "1000"
 
         for _ in range(num_entries):

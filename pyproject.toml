@@ -1,13 +1,13 @@
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "synthetic-general-ledger-fuzzer"
-version = "0.6.0"
+version = "0.7.0"
 description = "Enterprise-Grade Synthetic General Ledger (GL) Fuzzer and Calibrated Anomaly Engine"
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
 authors = [
     { name = "Atiqul-Akash", email = "atiqul_akash@outlook.com" }
 ]
@@ -22,13 +22,31 @@ dependencies = [
     "numpy>=1.24.0",
 ]
 
+[project.optional-dependencies]
+dev = ["pytest>=8.0.0"]
+packaging = ["pyinstaller>=6.0.0"]
+streaming = [
+    "confluent-kafka>=2.3.0",
+    "boto3>=1.34.0",
+    "azure-eventhub>=5.11.0",
+]
+
 [project.urls]
 Homepage = "https://github.com/Atiqul-Akash/Synthetic-General-Ledger-Fuzzer"
 Repository = "https://github.com/Atiqul-Akash/Synthetic-General-Ledger-Fuzzer"
 "Bug Tracker" = "https://github.com/Atiqul-Akash/Synthetic-General-Ledger-Fuzzer/issues"
 
 [project.scripts]
-gl-fuzzer = "gl_fuzzer.cli:app"
+gl-fuzzer = "gl_fuzzer.cli:main"
+
+[project.gui-scripts]
+gl-fuzzer-gui = "gl_fuzzer.desktop_gui:start_desktop_gui"
+
+[tool.setuptools.packages.find]
+include = ["gl_fuzzer*"]
+
+[tool.setuptools.package-data]
+gl_fuzzer = ["assets/*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

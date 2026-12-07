@@ -19,6 +19,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 from typing import Any, Dict, List, Optional
 
+from gl_fuzzer.paths import get_app_data_dir
 from gl_fuzzer.web_gui import GLAppState
 
 
@@ -27,13 +28,13 @@ class DesktopGUI:
 
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title("Synthetic General Ledger Fuzzer — Made with <3 by Atiqul-Akash")
+        self.root.title("Synthetic General Ledger Fuzzer v0.7.0 — Made with <3 by Atiqul-Akash")
         self.root.geometry("1100x780")
         self.root.minsize(960, 680)
 
         # Application state
         self.state = GLAppState()
-        self.state.output_dir = Path("./desktop_gui_output")
+        self.state.output_dir = get_app_data_dir("desktop_gui_output")
         self.state.output_dir.mkdir(parents=True, exist_ok=True)
         self._entry_by_doc: Dict[str, Any] = {}
         self._search_debounce_job = None
@@ -77,7 +78,7 @@ class DesktopGUI:
         title_box = ttk.Frame(header_frame, style="Header.TFrame")
         title_box.pack(side=tk.LEFT)
 
-        title = ttk.Label(title_box, text="Synthetic General Ledger Fuzzer", style="Header.TLabel")
+        title = ttk.Label(title_box, text="Synthetic General Ledger Fuzzer v0.7.0", style="Header.TLabel")
         title.pack(anchor=tk.W)
 
         subtitle = ttk.Label(
@@ -114,6 +115,7 @@ class DesktopGUI:
         self.tab_frontier = ttk.Frame(self.notebook, padding=12)
         self.tab_agents = ttk.Frame(self.notebook, padding=12)
         self.tab_legacy = ttk.Frame(self.notebook, padding=12)
+        self.tab_frontiers_ext = ttk.Frame(self.notebook, padding=12)
 
         self.notebook.add(self.tab_synthesis, text=" ⚙️ 1. Synthesis & Generation ")
         self.notebook.add(self.tab_explorer, text=" 📑 2. Voucher & Ledger Explorer ")
@@ -123,6 +125,7 @@ class DesktopGUI:
         self.notebook.add(self.tab_frontier, text=" 🧬 6. APT, MDM & Remediation ")
         self.notebook.add(self.tab_agents, text=" 🤖 7. LLM Fraud Agents Studio ")
         self.notebook.add(self.tab_legacy, text=" 🏛️ 8. Legacy Mainframe & EDI ")
+        self.notebook.add(self.tab_frontiers_ext, text=" 🔬 9. Subledgers, ML & DLT ")
 
         self._init_synthesis_tab()
         self._init_explorer_tab()
@@ -132,6 +135,7 @@ class DesktopGUI:
         self._init_frontier_tab()
         self._init_agents_tab()
         self._init_legacy_tab()
+        self._init_frontiers_ext_tab()
 
 
 
@@ -273,7 +277,7 @@ class DesktopGUI:
         ent_box.pack(fill=tk.X, pady=2)
         ttk.Label(ent_box, text="Tax Jurisdiction:").pack(side=tk.LEFT, padx=(0, 6))
         self.tax_jurisdiction_var = tk.StringVar(value="GLOBAL")
-        tax_combo = ttk.Combobox(ent_box, textvariable=self.tax_jurisdiction_var, values=["GLOBAL", "US_CA", "EU_DE", "UK", "IN"], state="readonly", width=10)
+        tax_combo = ttk.Combobox(ent_box, textvariable=self.tax_jurisdiction_var, values=["GLOBAL", "US_CA", "EU_DE", "UK", "IN_GST"], state="readonly", width=10)
         tax_combo.pack(side=tk.LEFT)
 
         self.enable_wht_var = tk.BooleanVar(value=False)
@@ -634,9 +638,16 @@ class DesktopGUI:
             if status_filter == "Anomalies Only" and not entry.is_anomaly:
                 continue
 
-            # Search text
+            # Search text across header fields and line items
             if search_query:
-                haystack = f"{entry.document_number} {entry.entry_id} {entry.header_text} {entry.created_by}".lower()
+                line_chunks = [
+                    f"{l.account_code} {l.vendor_id or ''} {l.customer_id or ''} {l.trading_partner or ''} {l.line_text or ''}"
+                    for l in entry.lines
+                ]
+                haystack = (
+                    f"{entry.document_number} {entry.entry_id} {entry.header_text} {entry.created_by} "
+                    + " ".join(line_chunks)
+                ).lower()
                 if search_query not in haystack:
                     continue
 
@@ -1029,7 +1040,7 @@ class DesktopGUI:
 
         ttk.Label(tax_opts, text="Jurisdiction:").grid(row=0, column=0, sticky=tk.W)
         self.tax_report_jur_var = tk.StringVar(value="EU_DE")
-        tax_report_combo = ttk.Combobox(tax_opts, textvariable=self.tax_report_jur_var, values=["EU_DE", "US_CA", "UK", "IN"], state="readonly", width=10)
+        tax_report_combo = ttk.Combobox(tax_opts, textvariable=self.tax_report_jur_var, values=["EU_DE", "US_CA", "UK", "IN_GST", "GLOBAL"], state="readonly", width=10)
         tax_report_combo.grid(row=0, column=1, sticky=tk.W, padx=6)
 
         ttk.Label(tax_opts, text="Period:").grid(row=0, column=2, sticky=tk.W, padx=(8, 0))
@@ -1120,6 +1131,12 @@ class DesktopGUI:
             lines.append("\n--- Top Server Crash Vectors ---")
             for vec in top_cr:
                 lines.append(f"  * {vec}")
+
+        uncovered = report.get("uncovered_rules", [])
+        if uncovered:
+            lines.append("\n--- Uncovered Rules ---")
+            for rule in uncovered:
+                lines.append(f"  - {rule}")
 
         if report.get("findings"):
             lines.append(f"\n--- Critical Findings ({len(report['findings'])}) ---")
@@ -1360,7 +1377,7 @@ class DesktopGUI:
             f"Primary Adversary:  {adv.get('name', 'Unknown')} ({adv.get('role', '')})",
             f"Target Entities:    {', '.join(record.get('target_entities', []))}",
             f"Total Diverted:     ${float(record.get('total_illicit_volume', 0)):,.2f}",
-            f"Vouchers Generated: {record.get('total_entries_generated', len(record.get('vouchers', [])))}",
+            f"Vouchers Generated: {record.get('vouchers_count', record.get('total_entries_generated', len(record.get('vouchers', []))))}",
             f"Concealed at Close: {record.get('is_concealed_at_close', True)}",
             f"",
             f"--- Campaign Milestones ({len(milestones)}) ---",
@@ -1414,13 +1431,27 @@ class DesktopGUI:
             for c in collusions[:5]:
                 lines.append(f"  Employee {c.get('employee_id')} shares bank with Vendor {c.get('vendor_id')}")
 
-        findings = report.get("findings", [])
+        tamperings = scr.get("bank_tamperings", [])
+        if tamperings:
+            lines.append(f"--- Pre-Payment Bank Tampering ({len(tamperings)}) ---")
+            for t in tamperings[:5]:
+                lines.append(f"  Vendor {t.get('vendor_id')}: new account {t.get('bank_account_number')} modified {t.get('last_modified_date')}")
+
+        drifts = scr.get("policy_drifts", [])
+        if drifts:
+            lines.append(f"--- Company Policy Drifts ({len(drifts)}) ---")
+            for d in drifts[:5]:
+                lines.append(f"  Company {d.get('company_code')}: {d.get('reason')}")
+
+        findings = report.get("findings", scr.get("findings", []))
         if findings:
             lines.append("--- Detected Master Data Integrity Violations ---")
             for f in findings:
-                lines.append(f"  [{f.get('anomaly_type')}] {f.get('description')}")
+                ftype = f.get("anomaly_type") or f.get("type", "FINDING")
+                fdesc = f.get("description") or f.get("reason") or f.get("vendor_id", "")
+                lines.append(f"  [{ftype}] {fdesc}")
 
-        if not sybils and not collusions and not findings:
+        if not sybils and not collusions and not tamperings and not drifts and not findings:
             lines.append("No active Master Data anomalies found.")
 
         self.txt_mdm_results.insert(tk.END, "\n".join(lines))
@@ -1437,13 +1468,19 @@ class DesktopGUI:
 
         def _worker():
             try:
-                res = self.state.generate_remediation(rule_name=r_name)
-                self.root.after(0, lambda: self._on_remediation_completed(res))
+                res = self.state.run_remediate_verify(rule_name=r_name)
+                patch = res.get("patch", {})
+                patch["verification_details"] = res.get("verification")
+                self.root.after(0, lambda: self._on_remediation_completed(patch))
             except Exception as e:
                 err = str(e)
                 self.root.after(0, lambda: self._on_remediation_error(err))
 
         threading.Thread(target=_worker, daemon=True).start()
+
+    def _on_remediation_error(self, err: str):
+        self.btn_remediation.config(state=tk.NORMAL)
+        messagebox.showerror("Remediation Error", f"Failed to generate remediation patch:\n{err}")
 
     def _on_remediation_completed(self, patch: Dict[str, Any]):
         self.btn_remediation.config(state=tk.NORMAL)
@@ -1470,6 +1507,13 @@ class DesktopGUI:
             ctrl = patch.get("compensating_control")
             lines.append(f"  ID: {ctrl.get('control_id')} | Activity: {ctrl.get('review_activity')}")
             lines.append(f"  Frequency: {ctrl.get('frequency')}")
+
+        verif = patch.get("verification_details")
+        if verif:
+            lines.append("")
+            lines.append("--- Closed-Loop Healing Verification ---")
+            lines.append(f"  Healed: {verif.get('is_healed')} | Status: {verif.get('status')}")
+            lines.append(f"  Notes:  {verif.get('notes')}")
 
         self.txt_remediation_results.insert(tk.END, "\n".join(lines))
 
@@ -1674,6 +1718,8 @@ class DesktopGUI:
         ttk.Checkbutton(left_col, text="ACH Hash Total Desync", variable=self.fuzz_hash_var).pack(anchor=tk.W)
         self.fuzz_width_var = tk.BooleanVar(value=False)
         ttk.Checkbutton(left_col, text="Fixed-Width Overflow", variable=self.fuzz_width_var).pack(anchor=tk.W)
+        self.fuzz_null_var = tk.BooleanVar(value=False)
+        ttk.Checkbutton(left_col, text="Null Byte Injection", variable=self.fuzz_null_var).pack(anchor=tk.W)
 
         self.btn_gen_legacy = tk.Button(
             left_col,
@@ -1717,6 +1763,7 @@ class DesktopGUI:
         if self.fuzz_sign_var.get(): anoms.append("EBCDIC_SIGN_CORRUPTION")
         if self.fuzz_hash_var.get(): anoms.append("HASH_TOTAL_DESYNC")
         if self.fuzz_width_var.get(): anoms.append("FIXED_WIDTH_OVERFLOW")
+        if self.fuzz_null_var.get(): anoms.append("NULL_BYTE_INJECTION")
 
         self.btn_gen_legacy.config(state=tk.DISABLED)
         self.lbl_legacy_status.config(text="Serializing protocol stream...")
@@ -1756,7 +1803,12 @@ class DesktopGUI:
             return
         proto = self._last_legacy_data.get("protocol", "legacy").lower()
         is_bin = self._last_legacy_data.get("is_binary", False)
-        ext = ".bin" if is_bin else ".txt"
+        if is_bin:
+            ext = ".bin"
+        elif "x12" in proto or "edifact" in proto:
+            ext = ".edi"
+        else:
+            ext = ".txt"
         dest = filedialog.asksaveasfilename(
             title="Save Protocol Stream",
             defaultextension=ext,
@@ -1772,14 +1824,54 @@ class DesktopGUI:
                     f.write(self._last_legacy_data.get("preview", ""))
             messagebox.showinfo("Export Successful", f"Saved to:\n{dest}")
 
+    def _init_frontiers_ext_tab(self):
+        """Tab 9: Subledgers (FA/Treasury), Multi-Core, ML Copula/TVAE, Multi-ERP, DLT & Multimodal PDFs."""
+        container = ttk.Frame(self.tab_frontiers_ext)
+        container.pack(fill=tk.BOTH, expand=True)
+
+        left = ttk.LabelFrame(container, text="Frontier Simulations & Exporters", padding=10)
+        left.pack(side=tk.LEFT, fill=tk.Y, padx=(0, 8), ipadx=6)
+
+        right = ttk.LabelFrame(container, text="Frontier Execution Output", padding=10)
+        right.pack(side=tk.RIGHT, fill=tk.BOTH, expand=True)
+
+        self.txt_frontiers_ext = tk.Text(right, font=("Consolas", 9), relief="solid", bd=1)
+        self.txt_frontiers_ext.pack(fill=tk.BOTH, expand=True)
+        self.txt_frontiers_ext.insert(tk.END, "Select a frontier engine on the left to execute in background.")
+
+        def _run(label, fn):
+            def _worker():
+                try:
+                    res = fn()
+                    text = f"=== {label} ===\n" + json.dumps(res, indent=2)
+                    self.root.after(0, lambda: (self.txt_frontiers_ext.delete("1.0", tk.END), self.txt_frontiers_ext.insert(tk.END, text)))
+                except Exception as exc:
+                    err_txt = f"Error in {label}: {exc}"
+                    self.root.after(0, lambda: messagebox.showerror(label, err_txt))
+            threading.Thread(target=_worker, daemon=True).start()
+
+        ttk.Button(left, text="Fixed Assets (IAS 16/36 + Zombie)", command=lambda: _run("Fixed Assets", lambda: self.state.run_subledger_assets("COMPONENT", True))).pack(fill=tk.X, pady=3)
+        ttk.Button(left, text="Treasury (IFRS 9 EIR & Swap)", command=lambda: _run("Treasury IFRS 9", lambda: self.state.run_subledger_treasury(True))).pack(fill=tk.X, pady=3)
+        ttk.Button(left, text="Multi-Core Benchmark (600)", command=lambda: _run("Multi-Core", lambda: self.state.run_multicore_benchmark(600))).pack(fill=tk.X, pady=3)
+        ttk.Button(left, text="ML Gaussian Copula Sample", command=lambda: _run("Gaussian Copula", lambda: self.state.run_ml_synthesize(25, "gaussian_copula"))).pack(fill=tk.X, pady=3)
+        ttk.Button(left, text="ML Tabular VAE Adversarial", command=lambda: _run("Tabular VAE", lambda: self.state.run_ml_synthesize(20, "tvae"))).pack(fill=tk.X, pady=3)
+        ttk.Button(left, text="Export Workday EIB XML", command=lambda: _run("Workday EIB", lambda: self.state.run_erp_export("workday"))).pack(fill=tk.X, pady=3)
+        ttk.Button(left, text="Export D365 / NetSuite / Oracle", command=lambda: _run("D365 OData JSON", lambda: self.state.run_erp_export("d365"))).pack(fill=tk.X, pady=3)
+        ttk.Button(left, text="DLT Merkle Notarization (EVM)", command=lambda: _run("DLT Merkle", lambda: self.state.run_dlt_notarize("evm"))).pack(fill=tk.X, pady=3)
+        ttk.Button(left, text="Generate Multimodal Invoice PDF", command=lambda: _run("Multimodal PDF", lambda: self.state.run_document_generate("GHOST_LINE_ITEM", "INVOICE_PDF"))).pack(fill=tk.X, pady=3)
+        ttk.Button(left, text="Generate Waybill PDF", command=lambda: _run("Waybill PDF", lambda: self.state.run_document_generate("NO_MISMATCH", "WAYBILL_PDF"))).pack(fill=tk.X, pady=3)
+
     def _initial_load(self):
         """Initial background pre-population so app starts ready without freezing UI."""
         def _worker():
             try:
                 summary = self.state.generate(count=500, anomaly_rate=0.05, seed=42)
                 self.root.after(0, lambda: self._on_generation_completed(summary))
-            except Exception:
-                pass
+            except Exception as exc:
+                err_msg = str(exc)
+                self.root.after(0, lambda: self.lbl_system_status.config(
+                    text=f"Status: Init Warning ({err_msg[:45]})", foreground="#dc2626"
+                ))
 
         threading.Thread(target=_worker, daemon=True).start()
 

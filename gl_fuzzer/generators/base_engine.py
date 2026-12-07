@@ -84,6 +84,9 @@ class BaseSynthesisEngine:
                         gr, we = self.three_way_match.post_goods_receipt(po, qty)
                         ir, re, _ = self.three_way_match.post_invoice_receipt(po, gr, qty, po.po_unit_price)
                         kz = self.p2p_gen.generate_vendor_payment(batch_id=b_id, invoice_entry=re, company_code=cmp)
+                        we.batch_id = b_id
+                        re.batch_id = b_id
+                        kz.batch_id = b_id
                         entries.extend([we, re, kz])
                     else:
                         p2p_entries = self.p2p_gen.generate_full_p2p_flow(batch_id=b_id, company_code=cmp)
@@ -101,6 +104,12 @@ class BaseSynthesisEngine:
                             mat_keys = list(self.inventory.materials.keys()) if self.inventory else ["MAT-1001"]
                             mat_id = str(self.rng.choice(mat_keys))
                             qty = Decimal(str(int(self.rng.integers(2, 20))))
+                            if self.inventory is not None:
+                                bin_loc = self.inventory._get_or_create_bin("1000", "0001", "BIN-A1-01", mat_id)
+                                if bin_loc.qty_on_hand < qty:
+                                    mat = self.inventory.materials.get(mat_id)
+                                    unit_cost = mat.moving_avg_price if mat else Decimal("50.00")
+                                    self.inventory.receive_goods(mat_id, qty + Decimal("100"), unit_cost)
                             so = self.sales_fulfillment.create_sales_order(
                                 customer_id=f"CUST_{self.rng.integers(100, 200)}",
                                 material_number=mat_id,
@@ -113,6 +122,9 @@ class BaseSynthesisEngine:
                             if self.tax_engine is not None:
                                 rv = self.tax_engine.apply_tax_to_entry(rv, is_purchase=False)
                             dz = self.sales_fulfillment.post_customer_payment(rv)
+                            wa.batch_id = b_id
+                            rv.batch_id = b_id
+                            dz.batch_id = b_id
                             entries.extend([wa, rv, dz])
                         else:
                             o2c_entries = self.o2c_gen.generate_full_o2c_flow(batch_id=b_id, company_code=cmp)

@@ -96,9 +96,12 @@ class MasterDataManager:
         return collude_vendor, record
 
     def screen_mdm_anomalies(self) -> Dict[str, Any]:
-        """Forensic screening detecting Sybil duplicates, employee collusion, and policy drift."""
+        """Forensic screening detecting Sybil duplicates, employee collusion, bank tampering, and policy drift."""
         flagged_sybils = []
         flagged_collusions = []
+        flagged_tamperings = []
+        flagged_policy_drifts = []
+        unified_findings = []
 
         # 1. Fuzzy match duplicate vendor check
         vendor_list = list(self.vendors.values())
@@ -109,7 +112,7 @@ class MasterDataManager:
                 ratio = difflib.SequenceMatcher(None, v1.name.lower(), v2.name.lower()).ratio()
                 if ratio >= 0.85:
                     same_bank = (v1.bank_account_number == v2.bank_account_number)
-                    flagged_sybils.append({
+                    entry_rec = {
                         "vendor_1": {"id": v1.vendor_id, "name": v1.name},
                         "vendor_2": {"id": v2.vendor_id, "name": v2.name},
                         "similarity_score": round(ratio, 4),
@@ -119,7 +122,9 @@ class MasterDataManager:
                             if same_bank
                             else "High name similarity with disparate bank routing"
                         ),
-                    })
+                    }
+                    flagged_sybils.append(entry_rec)
+                    unified_findings.append({"type": "DUPLICATE_SYBIL_VENDOR", **entry_rec})
 
         # 2. Employee collusion cross-check
         emp_banks = {(e.bank_routing_number, e.bank_account_number): e for e in self.employees.values()}
@@ -127,13 +132,49 @@ class MasterDataManager:
             key = (v.bank_routing_number, v.bank_account_number)
             if key in emp_banks:
                 matching_emp = emp_banks[key]
-                flagged_collusions.append({
+                entry_rec = {
                     "vendor_id": v.vendor_id,
                     "vendor_name": v.name,
                     "employee_id": matching_emp.employee_id,
                     "employee_name": matching_emp.name,
                     "shared_bank_account": v.bank_account_number,
-                })
+                }
+                flagged_collusions.append(entry_rec)
+                unified_findings.append({"type": "EMPLOYEE_VENDOR_COLLUSION", **entry_rec})
+
+        # 3. Bank routing modification / pre-payment tampering screening
+        tamper_records = {
+            a.target_id: a for a in self.anomalies if a.anomaly_type == MDMAnomalyType.BANK_ROUTING_TAMPERING_24H
+        }
+        for v in self.vendors.values():
+            if v.vendor_id in tamper_records or (v.last_modified_date > v.created_date):
+                rec = tamper_records.get(v.vendor_id)
+                t_info = {
+                    "vendor_id": v.vendor_id,
+                    "vendor_name": v.name,
+                    "bank_routing_number": v.bank_routing_number,
+                    "bank_account_number": v.bank_account_number,
+                    "created_date": v.created_date,
+                    "last_modified_date": v.last_modified_date,
+                    "old_account": rec.audit_evidence.get("old_account") if rec else None,
+                    "reason": "Vendor banking details modified after master creation (pre-disbursement risk)",
+                }
+                flagged_tamperings.append(t_info)
+                unified_findings.append({"type": "BANK_ROUTING_TAMPERING_24H", **t_info})
+
+        # 4. Company-level tolerance / approval policy drift screening
+        for comp_code, cfg in self.company_tolerances.items():
+            tol_pct = float(cfg.get("three_way_match_tolerance_pct", 0.0))
+            req_appr = bool(cfg.get("require_approval", True))
+            if tol_pct > 10.0 or not req_appr:
+                drift = {
+                    "company_code": comp_code,
+                    "three_way_match_tolerance_pct": tol_pct,
+                    "require_approval": req_appr,
+                    "reason": f"Control policy drift: 3-way match tolerance={tol_pct}%, require_approval={req_appr}",
+                }
+                flagged_policy_drifts.append(drift)
+                unified_findings.append({"type": "POLICY_DRIFT", **drift})
 
         return {
             "total_vendors_screened": len(self.vendors),
@@ -142,5 +183,12 @@ class MasterDataManager:
             "sybils": flagged_sybils,
             "collusions_found": len(flagged_collusions),
             "collusions": flagged_collusions,
-            "has_mdm_anomalies": len(flagged_sybils) > 0 or len(flagged_collusions) > 0,
+            "bank_tamperings_found": len(flagged_tamperings),
+            "bank_tamperings": flagged_tamperings,
+            "policy_drifts_found": len(flagged_policy_drifts),
+            "policy_drifts": flagged_policy_drifts,
+            "findings": unified_findings,
+            "has_mdm_anomalies": bool(
+                flagged_sybils or flagged_collusions or flagged_tamperings or flagged_policy_drifts
+            ),
         }

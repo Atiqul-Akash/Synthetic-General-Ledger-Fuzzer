@@ -660,11 +660,15 @@ class CovenantSuppressionMutator:
         doc_num = subledger._next_doc_number("FC")
         entry_id = f"DOC_{doc_num}"
         now_utc = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        dt_parts = str(period_date).split("-")
+        f_year, f_period = int(dt_parts[0]), int(dt_parts[1])
 
         entry = JournalEntry(
             entry_id=entry_id,
             batch_id=f"BATCH_FRAUD_COV_{period_date.replace('-', '')}",
             company_code=subledger.company_code,
+            fiscal_year=f_year,
+            fiscal_period=f_period,
             document_type=DocumentType.TR,
             document_number=doc_num,
             posting_date=period_date,
@@ -714,11 +718,15 @@ class HedgeIneffectivenessConcealment:
         doc_num = subledger._next_doc_number("FI")
         entry_id = f"DOC_{doc_num}"
         now_utc = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        dt_parts = str(period_date).split("-")
+        f_year, f_period = int(dt_parts[0]), int(dt_parts[1])
 
         entry = JournalEntry(
             entry_id=entry_id,
             batch_id=f"BATCH_FRAUD_HEDGE_{period_date.replace('-', '')}",
             company_code=subledger.company_code,
+            fiscal_year=f_year,
+            fiscal_period=f_period,
             document_type=DocumentType.TR,
             document_number=doc_num,
             posting_date=period_date,
@@ -772,11 +780,15 @@ class DebtRolloverConcealment:
         doc_num = subledger._next_doc_number("FR")
         entry_id = f"DOC_{doc_num}"
         now_utc = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        dt_parts = str(period_date).split("-")
+        f_year, f_period = int(dt_parts[0]), int(dt_parts[1])
 
         entry = JournalEntry(
             entry_id=entry_id,
             batch_id=f"BATCH_FRAUD_ROLL_{period_date.replace('-', '')}",
             company_code=subledger.company_code,
+            fiscal_year=f_year,
+            fiscal_period=f_period,
             document_type=DocumentType.TR,
             document_number=doc_num,
             posting_date=period_date,

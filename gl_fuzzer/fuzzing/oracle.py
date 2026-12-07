@@ -23,6 +23,7 @@ class FuzzingCampaignReport(BaseModel):
     top_crash_vectors: List[str] = Field(default_factory=list)
     rule_coverage_percent: float = 0.0
     uncovered_rules: List[str] = Field(default_factory=list)
+    mutator_weights: Dict[str, float] = Field(default_factory=dict)
     iteration_reports: List[Dict[str, Any]] = Field(default_factory=list)
     generated_at: str
 
@@ -77,6 +78,8 @@ class CoverageOracle:
         "SAP_F5_COBL_REQUIRED",    # Mandatory cost center
         "CREDIT_LIMIT_EXCEEDED",   # Customer credit limit check
         "SQL_CHECK_IMBALANCE",     # Relational SQL balance check
+        "SQL_INTEGRITY_VIOLATION", # Relational SQL FK / constraint check
+        "SQL_OPERATIONAL_CRASH",   # Relational SQL runtime failure
         "CRASH_500",               # Memory stress crash
     ]
 
