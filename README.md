@@ -6,13 +6,13 @@
   <img src="https://img.shields.io/badge/Tests-310%20Passed-brightgreen?style=for-the-badge&logo=pytest&logoColor=white" alt="310 Tests Passed" />
   <img src="https://img.shields.io/badge/Version-0.7.0%20Enterprise-blueviolet?style=for-the-badge" alt="v0.7.0 Enterprise" />
   <img src="https://img.shields.io/badge/Double--Entry-Zero--Sum%20Verified-emerald?style=for-the-badge" alt="Double-Entry Invariant" />
-  <img src="https://img.shields.io/badge/SOX-404-Compliant-indigo?style=for-the-badge" alt="SOX-404 Compliant" />
+  <img src="https://img.shields.io/badge/SOX%20404-Compliant-indigo?style=for-the-badge" alt="SOX-404 Compliant" />
   <img src="https://img.shields.io/badge/Author-Atiqul--Akash-orange?style=for-the-badge&logo=github&logoColor=white" alt="Atiqul-Akash" />
 </p>
 
 <p align="center">
   <a href="https://trendshift.io/repositories/244016" target="_blank">
-    <img src="https://trendshift.io/api/badge/repositories/244016" alt="Atiqul-Akash%2FSynthetic-General-Ledger-Fuzzer | Trendshift" style="width: 250px; height: 55px;" width="250" height="55" />
+    <img src="https://img.shields.io/badge/Trendshift-Repository%20%23244016-ff6b35?style=for-the-badge" alt="Atiqul-Akash/Synthetic-General-Ledger-Fuzzer | Trendshift" />
   </a>
 </p>
 

@@ -2,7 +2,7 @@
 
 > Standalone Zero-Prerequisite Windows Runtime · 100% Offline Modern Web Studio · Full Bug-Fix & Reliability Release
 
-[![Trendshift](https://trendshift.io/api/badge/repositories/244016)](https://trendshift.io/repositories/244016)
+[![Trendshift](https://img.shields.io/badge/Trendshift-Repository%20%23244016-ff6b35?style=for-the-badge)](https://trendshift.io/repositories/244016)
 
 `v0.7.0` transforms Synthetic General Ledger Fuzzer into a self-contained, zero-prerequisite application for freshly installed Windows machines while resolving correctness, schema, wiring, UI, and security bugs across the core fuzzing engine, subledgers, tax/triad calculations, exporters, Web GUI, Desktop GUI, CLI, and ERP/Kafka connectors.
 
