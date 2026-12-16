@@ -1,14 +1,12 @@
 """Comprehensive unit tests for Dynamic Security Fuzzing Feedback Loop."""
 
 from decimal import Decimal
-import pytest
 
 from gl_fuzzer.fuzzing.adaptive_fuzzer import AdaptiveMutator, FuzzingCampaign
 from gl_fuzzer.fuzzing.mock_app import MockEnterpriseERPApplication
-from gl_fuzzer.fuzzing.oracle import CoverageOracle, CrashMonitor, FuzzingCampaignReport
+from gl_fuzzer.fuzzing.oracle import CoverageOracle, CrashMonitor
 from gl_fuzzer.fuzzing.sql_target import RelationalLedgerTarget
 from gl_fuzzer.fuzzing.target import TargetExecutionResult, TargetStatus
-from gl_fuzzer.models.coa import ChartOfAccounts
 from gl_fuzzer.models.journal import DebitCredit, DocumentType, JournalEntry, LineItem
 from gl_fuzzer.models.manifest import AnomalyType
 
@@ -114,8 +112,16 @@ def test_relational_ledger_target_fk_constraint():
 def test_crash_monitor_aggregations():
     monitor = CrashMonitor()
     res1 = TargetExecutionResult(entry_id="E1", status=TargetStatus.ACCEPTED, payload_hash="h1")
-    res2 = TargetExecutionResult(entry_id="E2", status=TargetStatus.BYPASS_DETECTED, bypass_vector="SMURFING", payload_hash="h2")
-    res3 = TargetExecutionResult(entry_id="E3", status=TargetStatus.CRASH_500, error_code="CRASH_500", error_message="Crash dump", payload_hash="h3")
+    res2 = TargetExecutionResult(
+        entry_id="E2", status=TargetStatus.BYPASS_DETECTED, bypass_vector="SMURFING", payload_hash="h2"
+    )
+    res3 = TargetExecutionResult(
+        entry_id="E3",
+        status=TargetStatus.CRASH_500,
+        error_code="CRASH_500",
+        error_message="Crash dump",
+        payload_hash="h3",
+    )
 
     monitor.record_results([res1, res2, res3])
     assert monitor.total_count == 3
@@ -127,8 +133,12 @@ def test_crash_monitor_aggregations():
 
 def test_coverage_oracle_rule_tracking():
     oracle = CoverageOracle()
-    res1 = TargetExecutionResult(entry_id="E1", status=TargetStatus.REJECTED_VALIDATION, error_code="SAP_F5_022", payload_hash="h1")
-    res2 = TargetExecutionResult(entry_id="E2", status=TargetStatus.CRASH_500, error_code="CRASH_500", payload_hash="h2")
+    res1 = TargetExecutionResult(
+        entry_id="E1", status=TargetStatus.REJECTED_VALIDATION, error_code="SAP_F5_022", payload_hash="h1"
+    )
+    res2 = TargetExecutionResult(
+        entry_id="E2", status=TargetStatus.CRASH_500, error_code="CRASH_500", payload_hash="h2"
+    )
 
     oracle.update([res1, res2])
     assert "SAP_F5_022" in oracle.exercised_rules

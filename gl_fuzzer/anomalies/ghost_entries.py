@@ -8,12 +8,10 @@ by dormant, service, or unauthorized administrative accounts.
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import List
-import uuid
 
+from gl_fuzzer.anomalies.base_mutator import BaseAnomalyMutator, MutationContext
 from gl_fuzzer.models.journal import Batch, DebitCredit, DocumentType, JournalEntry, LineItem
 from gl_fuzzer.models.manifest import AnomalyRecord, AnomalyType, SOXControlRef
-from gl_fuzzer.anomalies.base_mutator import BaseAnomalyMutator, MutationContext
 
 
 class GhostEntriesMutator(BaseAnomalyMutator):
@@ -21,7 +19,9 @@ class GhostEntriesMutator(BaseAnomalyMutator):
 
     anomaly_type = AnomalyType.OFF_HOURS_GHOST_ENTRY
     sox_control = SOXControlRef.MJE_MANAGEMENT_OVERRIDE
-    audit_script = "AUDIT-SCRIPT-MJE-002: Filter document type 'MJE'/'SA' with posting timestamps between 22:00-06:00 or weekends"
+    audit_script = (
+        "AUDIT-SCRIPT-MJE-002: Filter document type 'MJE'/'SA' with posting timestamps between 22:00-06:00 or weekends"
+    )
     risk_level = "HIGH"
 
     def __init__(self, ghost_users: list[str] | None = None):
@@ -37,8 +37,8 @@ class GhostEntriesMutator(BaseAnomalyMutator):
         batch: Batch,
         context: MutationContext,
         injection_rate: float = 0.05,
-    ) -> List[AnomalyRecord]:
-        records: List[AnomalyRecord] = []
+    ) -> list[AnomalyRecord]:
+        records: list[AnomalyRecord] = []
         if injection_rate <= 0.0:
             return records
         base_len = getattr(context, "base_entry_count", 0) or len(batch.entries)
@@ -48,7 +48,7 @@ class GhostEntriesMutator(BaseAnomalyMutator):
         company_code = batch.entries[0].company_code if batch.entries else "1000"
 
         for _ in range(num_entries):
-            anomaly_id = f"ANOM_GHOST_{f"{int(context.rng.integers(0, 0xFFFFFFFF)):08X}"}"
+            anomaly_id = f"ANOM_GHOST_{f'{int(context.rng.integers(0, 0xFFFFFFFF)):08X}'}"
             ghost_user = str(context.rng.choice(self.ghost_users))
             is_weekend = bool(context.rng.random() < 0.60)
             is_deep_night = True  # strictly off-hours
@@ -60,7 +60,7 @@ class GhostEntriesMutator(BaseAnomalyMutator):
             raw_amt = float(context.rng.uniform(15000.0, 350000.0))
             amt = Decimal(f"{raw_amt:.2f}")
 
-            entry_id = f"DOC_GHOST_{f"{int(context.rng.integers(0, 0xFFFFFFFF)):08X}"}"
+            entry_id = f"DOC_GHOST_{f'{int(context.rng.integers(0, 0xFFFFFFFF)):08X}'}"
             line1_id = f"{entry_id}-001"
             line2_id = f"{entry_id}-002"
 

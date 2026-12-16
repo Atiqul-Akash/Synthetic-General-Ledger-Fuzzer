@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
-from decimal import Decimal, ROUND_HALF_UP
+from datetime import date, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from enum import Enum
-import math
-from typing import Dict, List, Optional, Tuple
+
 import numpy as np
-from pydantic import BaseModel, Field
 
 
 class Currency(str, Enum):
@@ -32,7 +30,7 @@ class ExchangeRateProvider:
     """Provides daily fluctuating spot exchange rates modeled via mean-reverting geometric Brownian motion."""
 
     # Baseline peg rates to USD (1 unit of Foreign Currency = X USD)
-    BASELINE_TO_USD: Dict[Currency, float] = {
+    BASELINE_TO_USD: dict[Currency, float] = {
         Currency.USD: 1.0000,
         Currency.EUR: 1.0850,
         Currency.GBP: 1.2820,
@@ -49,11 +47,11 @@ class ExchangeRateProvider:
         Currency.BDT: 0.0083,
     }
 
-    def __init__(self, seed: Optional[int] = 42, year: int = 2026, years: Optional[List[int]] = None):
+    def __init__(self, seed: int | None = 42, year: int = 2026, years: list[int] | None = None):
         self.rng = np.random.default_rng(seed)
         self.year = year
         self.years = years if years is not None else [year - 1, year, year + 1]
-        self._rate_cache: Dict[Tuple[str, Currency], Decimal] = {}
+        self._rate_cache: dict[tuple[str, Currency], Decimal] = {}
         self._precompute_annual_rates()
 
     def _precompute_annual_rates(self) -> None:
@@ -132,9 +130,9 @@ class ExchangeRateProvider:
         from_currency: Currency | str,
         to_currency: Currency | str,
         date_str: str,
-    ) -> Tuple[Decimal, Decimal]:
+    ) -> tuple[Decimal, Decimal]:
         """Converts an amount from one currency to another.
-        
+
         Returns: (converted_amount_quantized_to_cents, exchange_rate_used)
         """
         if from_currency == to_currency:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import csv
 import hashlib
 from pathlib import Path
-from typing import List, Tuple
+
 import pyarrow as pa
 import pyarrow.parquet as pq
 
@@ -15,52 +15,54 @@ from gl_fuzzer.models.journal import DebitCredit, JournalEntry
 class SAPACDOCAExporter:
     """Exports GL transactions to SAP S/4HANA Universal Journal (ACDOCA) specification."""
 
-    ACDOCA_SCHEMA = pa.schema([
-        ("RCLNT", pa.string()),            # Client (e.g. 100)
-        ("RLDNR", pa.string()),            # Ledger in General Ledger (0L=Leading)
-        ("RBUKRS", pa.string()),           # Company Code
-        ("GJAHR", pa.int32()),             # Fiscal Year
-        ("BELNR", pa.string()),            # Accounting Document Number
-        ("DOCLN", pa.string()),            # 6-digit Line Item Number (e.g. 000001)
-        ("BLART", pa.string()),            # Document Type (SA, KR, WE, etc.)
-        ("BLDAT", pa.string()),            # Document Date YYYYMMDD
-        ("BUDAT", pa.string()),            # Posting Date YYYYMMDD
-        ("POPER", pa.string()),            # Posting Period (001-016)
-        ("CPUDT", pa.string()),            # Day on which Accounting Document Entered
-        ("CPUTM", pa.string()),            # Time of Entry HHMMSS
-        ("USNAM", pa.string()),            # User Name
-        ("XBLNR", pa.string()),            # Reference Document Number
-        ("BKTXT", pa.string()),            # Document Header Text
-        ("BSCHL", pa.string()),            # Posting Key (40=Debit, 50=Credit, etc.)
-        ("DRCRK", pa.string()),            # Debit/Credit Indicator (S=Debit, H=Credit)
-        ("RACCT", pa.string()),            # General Ledger Account
-        ("TXT50", pa.string()),            # GL Account Long Description
-        ("SGTXT", pa.string()),            # Line Item Text
-        ("RWCUR", pa.string()),            # Document Currency
-        ("WSL", pa.decimal128(18, 2)),     # Amount in Document Currency
-        ("RHCUR", pa.string()),            # Company Code Local Currency
-        ("HSL", pa.decimal128(18, 2)),     # Amount in Local Currency
-        ("RKCUR", pa.string()),            # Group Reporting Currency
-        ("KSL", pa.decimal128(18, 2)),     # Amount in Group Currency
-        ("RCNTR", pa.string()),            # Cost Center
-        ("PRCTR", pa.string()),            # Profit Center
-        ("SEGMENT", pa.string()),          # Segment for Segment Reporting
-        ("FKBER", pa.string()),            # Functional Area
-        ("PS_POSID", pa.string()),         # WBS Element
-        ("ANLN1", pa.string()),            # Main Asset Number
-        ("ANLN2", pa.string()),            # Asset Subnumber
-        ("MATNR", pa.string()),            # Material Number
-        ("WERKS", pa.string()),            # Plant
-        ("LIFNR", pa.string()),            # Vendor Account Number
-        ("KUNNR", pa.string()),            # Customer Account Number
-        ("VBUND", pa.string()),            # Trading Partner Company Code
-        ("MWSKZ", pa.string()),            # Sales/Purchases Tax Code
-        ("TXJCD", pa.string()),            # Tax Jurisdiction
-        ("AUGBL", pa.string()),            # Clearing Document Number
-        ("BUSINESS_CYCLE", pa.string()),   # Accounting Cycle Tag (P2P, O2C, R2R)
-        ("IS_ANOMALY", pa.bool_()),        # Anomaly Ground-Truth Flag
-        ("ANOMALY_IDS", pa.string()),      # Injected Anomaly Identifiers
-    ])
+    ACDOCA_SCHEMA = pa.schema(
+        [
+            ("RCLNT", pa.string()),  # Client (e.g. 100)
+            ("RLDNR", pa.string()),  # Ledger in General Ledger (0L=Leading)
+            ("RBUKRS", pa.string()),  # Company Code
+            ("GJAHR", pa.int32()),  # Fiscal Year
+            ("BELNR", pa.string()),  # Accounting Document Number
+            ("DOCLN", pa.string()),  # 6-digit Line Item Number (e.g. 000001)
+            ("BLART", pa.string()),  # Document Type (SA, KR, WE, etc.)
+            ("BLDAT", pa.string()),  # Document Date YYYYMMDD
+            ("BUDAT", pa.string()),  # Posting Date YYYYMMDD
+            ("POPER", pa.string()),  # Posting Period (001-016)
+            ("CPUDT", pa.string()),  # Day on which Accounting Document Entered
+            ("CPUTM", pa.string()),  # Time of Entry HHMMSS
+            ("USNAM", pa.string()),  # User Name
+            ("XBLNR", pa.string()),  # Reference Document Number
+            ("BKTXT", pa.string()),  # Document Header Text
+            ("BSCHL", pa.string()),  # Posting Key (40=Debit, 50=Credit, etc.)
+            ("DRCRK", pa.string()),  # Debit/Credit Indicator (S=Debit, H=Credit)
+            ("RACCT", pa.string()),  # General Ledger Account
+            ("TXT50", pa.string()),  # GL Account Long Description
+            ("SGTXT", pa.string()),  # Line Item Text
+            ("RWCUR", pa.string()),  # Document Currency
+            ("WSL", pa.decimal128(18, 2)),  # Amount in Document Currency
+            ("RHCUR", pa.string()),  # Company Code Local Currency
+            ("HSL", pa.decimal128(18, 2)),  # Amount in Local Currency
+            ("RKCUR", pa.string()),  # Group Reporting Currency
+            ("KSL", pa.decimal128(18, 2)),  # Amount in Group Currency
+            ("RCNTR", pa.string()),  # Cost Center
+            ("PRCTR", pa.string()),  # Profit Center
+            ("SEGMENT", pa.string()),  # Segment for Segment Reporting
+            ("FKBER", pa.string()),  # Functional Area
+            ("PS_POSID", pa.string()),  # WBS Element
+            ("ANLN1", pa.string()),  # Main Asset Number
+            ("ANLN2", pa.string()),  # Asset Subnumber
+            ("MATNR", pa.string()),  # Material Number
+            ("WERKS", pa.string()),  # Plant
+            ("LIFNR", pa.string()),  # Vendor Account Number
+            ("KUNNR", pa.string()),  # Customer Account Number
+            ("VBUND", pa.string()),  # Trading Partner Company Code
+            ("MWSKZ", pa.string()),  # Sales/Purchases Tax Code
+            ("TXJCD", pa.string()),  # Tax Jurisdiction
+            ("AUGBL", pa.string()),  # Clearing Document Number
+            ("BUSINESS_CYCLE", pa.string()),  # Accounting Cycle Tag (P2P, O2C, R2R)
+            ("IS_ANOMALY", pa.bool_()),  # Anomaly Ground-Truth Flag
+            ("ANOMALY_IDS", pa.string()),  # Injected Anomaly Identifiers
+        ]
+    )
 
     @classmethod
     def to_acdoca_row(cls, entry: JournalEntry, line_idx: int, line) -> dict:
@@ -126,7 +128,7 @@ class SAPACDOCAExporter:
         }
 
     @classmethod
-    def export_parquet(cls, entries: List[JournalEntry], output_path: str | Path) -> Tuple[Path, str]:
+    def export_parquet(cls, entries: list[JournalEntry], output_path: str | Path) -> tuple[Path, str]:
         """Exports entries to an SAP S/4HANA ACDOCA Snappy-compressed Parquet table."""
         out_path = Path(output_path)
         out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -147,7 +149,7 @@ class SAPACDOCAExporter:
         return out_path, hasher.hexdigest()
 
     @classmethod
-    def export_csv(cls, entries: List[JournalEntry], output_path: str | Path) -> Tuple[Path, str]:
+    def export_csv(cls, entries: list[JournalEntry], output_path: str | Path) -> tuple[Path, str]:
         """Exports entries to standard CSV in SAP ACDOCA schema."""
         out_path = Path(output_path)
         out_path.parent.mkdir(parents=True, exist_ok=True)

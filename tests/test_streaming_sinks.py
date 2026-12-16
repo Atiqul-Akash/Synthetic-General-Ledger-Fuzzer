@@ -1,12 +1,10 @@
 """Comprehensive unit tests for Real-Time Event Streaming Sinks."""
 
-from decimal import Decimal
 import json
-import pytest
+from decimal import Decimal
 
 from gl_fuzzer.models.journal import Batch, DebitCredit, DocumentType, JournalEntry, LineItem
 from gl_fuzzer.models.manifest import AnomalyRecord, AnomalyType, SOXControlRef
-from gl_fuzzer.streaming.base import GLStreamPublisher, StreamBatchResult, StreamPublishResult
 from gl_fuzzer.streaming.cloud_publishers import EventHubGLPublisher, KinesisGLPublisher
 from gl_fuzzer.streaming.kafka_publisher import EmbeddedKafkaBroker, KafkaGLPublisher
 from gl_fuzzer.streaming.serializers import (

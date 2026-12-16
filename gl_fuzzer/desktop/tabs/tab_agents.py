@@ -1,6 +1,7 @@
 """Desktop GUI AgentsTabMixin."""
 
 from __future__ import annotations
+
 """Enterprise General Ledger Fuzzer - Native Desktop GUI (Tkinter/ttk).
 
 Provides a modern, zero-confusion desktop interface for synthesizing GL batches,
@@ -9,22 +10,11 @@ running SOX-404 forensic audit tests, and exporting ERP-ready datasets.
 """
 
 
-from decimal import Decimal
-import json
-import os
-from pathlib import Path
-import random
-import subprocess
-import sys
 import threading
 import tkinter as tk
-from tkinter import ttk, messagebox, filedialog
-from typing import Any, Dict, List, Optional
-
-from gl_fuzzer.paths import get_app_data_dir
-from gl_fuzzer.web_gui import GLAppState
-
-
+from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
+from typing import Any
 
 
 class AgentsTabMixin:
@@ -92,7 +82,9 @@ class AgentsTabMixin:
         # Right Column: Transcript Box
         self.txt_dialogue_results = tk.Text(right_col, wrap=tk.WORD, font=("Segoe UI", 9), relief="solid", bd=1)
         self.txt_dialogue_results.pack(fill=tk.BOTH, expand=True)
-        self.txt_dialogue_results.insert(tk.END, "Configure persona parameters on the left and click 'Generate Social Engineering Thread'.\n")
+        self.txt_dialogue_results.insert(
+            tk.END, "Configure persona parameters on the left and click 'Generate Social Engineering Thread'.\n"
+        )
 
     def _start_agent_dialogue_thread(self):
         persona = self.agent_persona_var.get()
@@ -119,9 +111,11 @@ class AgentsTabMixin:
 
         threading.Thread(target=_worker, daemon=True).start()
 
-    def _on_agent_dialogue_completed(self, data: Dict[str, Any]):
+    def _on_agent_dialogue_completed(self, data: dict[str, Any]):
         self.btn_gen_dialogue.config(state=tk.NORMAL)
-        self.lbl_agent_status.config(text=f"Generated {len(data.get('turns', []))} turns (Thread {data.get('thread_id')}).")
+        self.lbl_agent_status.config(
+            text=f"Generated {len(data.get('turns', []))} turns (Thread {data.get('thread_id')})."
+        )
         self.txt_dialogue_results.delete("1.0", tk.END)
 
         lines = [
@@ -136,7 +130,9 @@ class AgentsTabMixin:
         for t in data.get("turns", []):
             tactic = f"[{t.get('persuasion_tactic')}]" if t.get("persuasion_tactic") else "[OBJECTION]"
             resolved = " (RESOLVED)" if t.get("objection_resolved") else ""
-            lines.append(f"▶ Turn {t.get('turn_index')} — {t.get('speaker_name')} ({t.get('speaker_role')}) {tactic}{resolved}")
+            lines.append(
+                f"▶ Turn {t.get('turn_index')} — {t.get('speaker_name')} ({t.get('speaker_role')}) {tactic}{resolved}"
+            )
             lines.append(f"  {t.get('message_body').strip()}")
             lines.append("-" * 70)
 
@@ -159,8 +155,9 @@ class AgentsTabMixin:
             initialfile=f"{self._last_agent_data.get('thread_id', 'thread')}.eml",
         )
         if dest:
-            from gl_fuzzer.documents.email_generator import EmailThreadGenerator
             from gl_fuzzer.agents.models import SocialEngineeringThread
+            from gl_fuzzer.documents.email_generator import EmailThreadGenerator
+
             th = SocialEngineeringThread(**self._last_agent_data)
             EmailThreadGenerator.generate_from_social_engineering_thread(Path(dest), th)
             messagebox.showinfo("Export Successful", f"Email thread saved to:\n{dest}")

@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from typing import Dict, List, Tuple
 
 from gl_fuzzer.models.journal import DebitCredit, JournalEntry
 
@@ -16,10 +15,10 @@ class D365Exporter:
     @classmethod
     def export(
         cls,
-        entries: List[JournalEntry],
+        entries: list[JournalEntry],
         output_dir: str | Path,
         prefix: str = "D365",
-    ) -> Dict[str, Tuple[Path, str]]:
+    ) -> dict[str, tuple[Path, str]]:
         out_dir = Path(output_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -70,32 +69,36 @@ class D365Exporter:
         batch_boundary = "batch_d365_boundary_8f9c1b"
         changeset_boundary = "changeset_d365_sub_4a2d1e"
 
-        batch_lines: List[str] = [
+        batch_lines: list[str] = [
             f"--{batch_boundary}",
             f"Content-Type: multipart/mixed; boundary={changeset_boundary}",
             "",
         ]
 
         for i, table in enumerate(tables):
-            batch_lines.extend([
-                f"--{changeset_boundary}",
-                "Content-Type: application/http",
-                "Content-Transfer-Encoding: binary",
-                f"Content-ID: {i+1}",
-                "",
-                "POST /data/LedgerJournalTables HTTP/1.1",
-                "Content-Type: application/json;odata.metadata=minimal",
-                "Accept: application/json",
-                "",
-                json.dumps(table),
-                "",
-            ])
+            batch_lines.extend(
+                [
+                    f"--{changeset_boundary}",
+                    "Content-Type: application/http",
+                    "Content-Transfer-Encoding: binary",
+                    f"Content-ID: {i + 1}",
+                    "",
+                    "POST /data/LedgerJournalTables HTTP/1.1",
+                    "Content-Type: application/json;odata.metadata=minimal",
+                    "Accept: application/json",
+                    "",
+                    json.dumps(table),
+                    "",
+                ]
+            )
 
-        batch_lines.extend([
-            f"--{changeset_boundary}--",
-            f"--{batch_boundary}--",
-            "",
-        ])
+        batch_lines.extend(
+            [
+                f"--{changeset_boundary}--",
+                f"--{batch_boundary}--",
+                "",
+            ]
+        )
 
         batch_txt_content = "\r\n".join(batch_lines)
         with open(batch_txt_path, "w", encoding="utf-8") as f:

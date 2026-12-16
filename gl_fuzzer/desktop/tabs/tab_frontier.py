@@ -1,6 +1,7 @@
 """Desktop GUI FrontierTabMixin."""
 
 from __future__ import annotations
+
 """Enterprise General Ledger Fuzzer - Native Desktop GUI (Tkinter/ttk).
 
 Provides a modern, zero-confusion desktop interface for synthesizing GL batches,
@@ -9,22 +10,10 @@ running SOX-404 forensic audit tests, and exporting ERP-ready datasets.
 """
 
 
-from decimal import Decimal
-import json
-import os
-from pathlib import Path
-import random
-import subprocess
-import sys
 import threading
 import tkinter as tk
-from tkinter import ttk, messagebox, filedialog
-from typing import Any, Dict, List, Optional
-
-from gl_fuzzer.paths import get_app_data_dir
-from gl_fuzzer.web_gui import GLAppState
-
-
+from tkinter import messagebox, ttk
+from typing import Any
 
 
 class FrontierTabMixin:
@@ -139,9 +128,13 @@ class FrontierTabMixin:
         )
         self.btn_remediation.pack(fill=tk.X, pady=(4, 6))
 
-        self.txt_remediation_results = tk.Text(rem_frame, height=8, width=45, font=("Consolas", 9), relief="solid", bd=1)
+        self.txt_remediation_results = tk.Text(
+            rem_frame, height=8, width=45, font=("Consolas", 9), relief="solid", bd=1
+        )
         self.txt_remediation_results.pack(fill=tk.BOTH, expand=True)
-        self.txt_remediation_results.insert(tk.END, "Generate automated patches for verified accounting vulnerabilities.")
+        self.txt_remediation_results.insert(
+            tk.END, "Generate automated patches for verified accounting vulnerabilities."
+        )
 
     # --- APT Campaign Handlers ---
     def _start_apt_campaign_thread(self):
@@ -158,14 +151,14 @@ class FrontierTabMixin:
 
         threading.Thread(target=_worker, daemon=True).start()
 
-    def _on_apt_completed(self, record: Dict[str, Any]):
+    def _on_apt_completed(self, record: dict[str, Any]):
         self.btn_apt.config(state=tk.NORMAL)
         self.txt_apt_results.delete("1.0", tk.END)
 
         adv = record.get("primary_adversary") or {}
         milestones = record.get("milestones", [])
         lines = [
-            f"=== APT Adversarial Campaign Orchestrated ===",
+            "=== APT Adversarial Campaign Orchestrated ===",
             f"Campaign ID:        {record.get('campaign_id')}",
             f"Narrative Title:    {record.get('title')}",
             f"Campaign Type:      {record.get('campaign_type')}",
@@ -174,11 +167,11 @@ class FrontierTabMixin:
             f"Total Diverted:     ${float(record.get('total_illicit_volume', 0)):,.2f}",
             f"Vouchers Generated: {record.get('vouchers_count', record.get('total_entries_generated', len(record.get('vouchers', []))))}",
             f"Concealed at Close: {record.get('is_concealed_at_close', True)}",
-            f"",
+            "",
             f"--- Campaign Milestones ({len(milestones)}) ---",
         ]
         for m in milestones:
-            desc = m.get('description') or m.get('action_summary', '')
+            desc = m.get("description") or m.get("action_summary", "")
             lines.append(f"  [{m.get('quarter', 'Q?')} | {m.get('phase', '')}] {desc[:60]}")
 
         self.txt_apt_results.insert(tk.END, "\n".join(lines))
@@ -202,17 +195,17 @@ class FrontierTabMixin:
 
         threading.Thread(target=_worker, daemon=True).start()
 
-    def _on_mdm_completed(self, report: Dict[str, Any]):
+    def _on_mdm_completed(self, report: dict[str, Any]):
         self.btn_mdm_audit.config(state=tk.NORMAL)
         self.txt_mdm_results.delete("1.0", tk.END)
 
         lines = [
-            f"=== Deep Master Data Integrity Report ===",
+            "=== Deep Master Data Integrity Report ===",
             f"Vendors Screened:   {report.get('vendor_count', 0)}",
             f"Customers Screened: {report.get('customer_count', 0)}",
             f"Employees Screened: {report.get('employee_count', 0)}",
             f"Total Findings:     {report.get('total_findings', 0)}",
-            f"",
+            "",
         ]
         scr = report.get("screening", {})
         sybils = scr.get("sybils", [])
@@ -230,7 +223,9 @@ class FrontierTabMixin:
         if tamperings:
             lines.append(f"--- Pre-Payment Bank Tampering ({len(tamperings)}) ---")
             for t in tamperings[:5]:
-                lines.append(f"  Vendor {t.get('vendor_id')}: new account {t.get('bank_account_number')} modified {t.get('last_modified_date')}")
+                lines.append(
+                    f"  Vendor {t.get('vendor_id')}: new account {t.get('bank_account_number')} modified {t.get('last_modified_date')}"
+                )
 
         drifts = scr.get("policy_drifts", [])
         if drifts:
@@ -250,7 +245,6 @@ class FrontierTabMixin:
             lines.append("No active Master Data anomalies found.")
 
         self.txt_mdm_results.insert(tk.END, "\n".join(lines))
-
 
     def _on_mdm_error(self, err: str):
         self.btn_mdm_audit.config(state=tk.NORMAL)
@@ -277,26 +271,28 @@ class FrontierTabMixin:
         self.btn_remediation.config(state=tk.NORMAL)
         messagebox.showerror("Remediation Error", f"Failed to generate remediation patch:\n{err}")
 
-    def _on_remediation_completed(self, patch: Dict[str, Any]):
+    def _on_remediation_completed(self, patch: dict[str, Any]):
         self.btn_remediation.config(state=tk.NORMAL)
         self.txt_remediation_results.delete("1.0", tk.END)
 
         lines = [
-            f"=== Defense Remediation Patch Generated ===",
+            "=== Defense Remediation Patch Generated ===",
             f"Patch ID:     {patch.get('patch_id')}",
             f"Target Vuln:  {patch.get('vulnerability_title', patch.get('target_vulnerability', ''))}",
             f"Target Type:  {patch.get('target_type')}",
             f"Status:       {patch.get('verification_status')}",
-            f"",
-            f"--- Target Rule / Code ---",
+            "",
+            "--- Target Rule / Code ---",
             str(patch.get("code_or_rule") or patch.get("code_or_rule_definition", "")).strip(),
-            f"",
-            f"--- SOX 404 Compensating Control ---",
+            "",
+            "--- SOX 404 Compensating Control ---",
         ]
         ctrls = patch.get("compensating_controls") or []
         if ctrls:
             ctrl = ctrls[0]
-            lines.append(f"  ID: {ctrl.get('control_id')} | Activity: {ctrl.get('control_activity') or ctrl.get('review_activity')}")
+            lines.append(
+                f"  ID: {ctrl.get('control_id')} | Activity: {ctrl.get('control_activity') or ctrl.get('review_activity')}"
+            )
             lines.append(f"  Frequency: {ctrl.get('frequency')} | Role: {ctrl.get('responsible_role')}")
         elif patch.get("compensating_control"):
             ctrl = patch.get("compensating_control")
@@ -311,7 +307,6 @@ class FrontierTabMixin:
             lines.append(f"  Notes:  {verif.get('notes')}")
 
         self.txt_remediation_results.insert(tk.END, "\n".join(lines))
-
 
     # =========================================================================
     # TAB 7: LLM FRAUD AGENTS STUDIO

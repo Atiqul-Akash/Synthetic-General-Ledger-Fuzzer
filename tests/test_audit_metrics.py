@@ -1,11 +1,7 @@
 """Unit tests for the Forensic Audit Evaluator screening functions."""
 
-from decimal import Decimal
-import numpy as np
-import pytest
-
-from gl_fuzzer.generators.base_engine import BaseSynthesisEngine
 from gl_fuzzer.anomalies.pipeline import AnomalyPipeline
+from gl_fuzzer.generators.base_engine import BaseSynthesisEngine
 from gl_fuzzer.verification.audit_metrics import ForensicAuditEvaluator
 
 

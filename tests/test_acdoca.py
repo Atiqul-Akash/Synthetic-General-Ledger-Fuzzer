@@ -1,12 +1,12 @@
 """Unit tests for SAP S/4HANA Universal Journal (ACDOCA) Exporter."""
 
 from decimal import Decimal
-from pathlib import Path
+
 import pyarrow.parquet as pq
 import pytest
 
-from gl_fuzzer.models.journal import DebitCredit, DocumentType, JournalEntry, LineItem
 from gl_fuzzer.exporters.acdoca_exporter import SAPACDOCAExporter
+from gl_fuzzer.models.journal import DebitCredit, DocumentType, JournalEntry, LineItem
 
 
 @pytest.fixture
@@ -69,11 +69,39 @@ def test_acdoca_schema_structure():
     field_names = schema.names
 
     required_fields = [
-        "RCLNT", "RLDNR", "RBUKRS", "GJAHR", "BELNR", "DOCLN", "BLART",
-        "BLDAT", "BUDAT", "POPER", "CPUDT", "CPUTM", "USNAM", "XBLNR",
-        "BKTXT", "BSCHL", "DRCRK", "RACCT", "TXT50", "SGTXT", "RWCUR",
-        "WSL", "RHCUR", "HSL", "RKCUR", "KSL", "RCNTR", "PRCTR", "SEGMENT",
-        "FKBER", "BUSINESS_CYCLE", "IS_ANOMALY", "ANOMALY_IDS",
+        "RCLNT",
+        "RLDNR",
+        "RBUKRS",
+        "GJAHR",
+        "BELNR",
+        "DOCLN",
+        "BLART",
+        "BLDAT",
+        "BUDAT",
+        "POPER",
+        "CPUDT",
+        "CPUTM",
+        "USNAM",
+        "XBLNR",
+        "BKTXT",
+        "BSCHL",
+        "DRCRK",
+        "RACCT",
+        "TXT50",
+        "SGTXT",
+        "RWCUR",
+        "WSL",
+        "RHCUR",
+        "HSL",
+        "RKCUR",
+        "KSL",
+        "RCNTR",
+        "PRCTR",
+        "SEGMENT",
+        "FKBER",
+        "BUSINESS_CYCLE",
+        "IS_ANOMALY",
+        "ANOMALY_IDS",
     ]
     for rf in required_fields:
         assert rf in field_names, f"Missing required ACDOCA field: {rf}"

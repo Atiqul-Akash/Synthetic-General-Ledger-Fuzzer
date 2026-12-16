@@ -7,20 +7,20 @@ Covers:
 
 from datetime import date
 from decimal import Decimal
-import numpy as np
-import pytest
 
+import numpy as np
+
+from gl_fuzzer.generators.base_engine import BaseSynthesisEngine
 from gl_fuzzer.generators.distributions import (
     BenfordDistribution,
     BusinessCalendar,
     LogNormalAmountGenerator,
 )
-from gl_fuzzer.generators.base_engine import BaseSynthesisEngine
-
 
 # ==========================================
 # 1. BusinessCalendar Tests
 # ==========================================
+
 
 def test_business_calendar_generation():
     rng = np.random.default_rng(123)
@@ -58,6 +58,7 @@ def test_business_calendar_generation():
 # 2. BenfordDistribution Tests
 # ==========================================
 
+
 def test_benford_distribution_properties():
     rng = np.random.default_rng(42)
 
@@ -86,6 +87,7 @@ def test_benford_distribution_properties():
 # 3. LogNormalAmountGenerator Tests
 # ==========================================
 
+
 def test_lognormal_amount_generator():
     rng = np.random.default_rng(999)
     gen = LogNormalAmountGenerator(rng=rng)
@@ -102,6 +104,7 @@ def test_lognormal_amount_generator():
 # ==========================================
 # 4. BaseSynthesisEngine Tests
 # ==========================================
+
 
 def test_base_synthesis_engine_distribution():
     engine = BaseSynthesisEngine(seed=777)

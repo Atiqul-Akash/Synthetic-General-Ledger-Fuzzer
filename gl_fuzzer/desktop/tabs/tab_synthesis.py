@@ -1,6 +1,7 @@
 """Desktop GUI SynthesisTabMixin."""
 
 from __future__ import annotations
+
 """Enterprise General Ledger Fuzzer - Native Desktop GUI (Tkinter/ttk).
 
 Provides a modern, zero-confusion desktop interface for synthesizing GL batches,
@@ -9,22 +10,11 @@ running SOX-404 forensic audit tests, and exporting ERP-ready datasets.
 """
 
 
-from decimal import Decimal
-import json
-import os
-from pathlib import Path
 import random
-import subprocess
-import sys
 import threading
 import tkinter as tk
-from tkinter import ttk, messagebox, filedialog
-from typing import Any, Dict, List, Optional
-
-from gl_fuzzer.paths import get_app_data_dir
-from gl_fuzzer.web_gui import GLAppState
-
-
+from tkinter import messagebox, ttk
+from typing import Any
 
 
 class SynthesisTabMixin:
@@ -70,9 +60,13 @@ class SynthesisTabMixin:
         # Left Column: Controls
         # 1. Entry Count
         ttk.Label(left_col, text="Journal Entry Count:", font=("Segoe UI", 10, "bold")).pack(anchor=tk.W, pady=(0, 2))
-        ttk.Label(left_col, text="Number of complete double-entry transaction vouchers to synthesize.", style="Muted.TLabel").pack(anchor=tk.W)
+        ttk.Label(
+            left_col, text="Number of complete double-entry transaction vouchers to synthesize.", style="Muted.TLabel"
+        ).pack(anchor=tk.W)
         self.entry_count_var = tk.IntVar(value=1000)
-        count_spin = ttk.Spinbox(left_col, from_=100, to=50000, increment=500, textvariable=self.entry_count_var, width=15)
+        count_spin = ttk.Spinbox(
+            left_col, from_=100, to=50000, increment=500, textvariable=self.entry_count_var, width=15
+        )
         count_spin.pack(anchor=tk.W, pady=(2, 10))
 
         # 2. Anomaly Rate
@@ -91,7 +85,9 @@ class SynthesisTabMixin:
         rate_scale.pack(fill=tk.X, pady=(2, 10))
 
         # 3. Seed
-        ttk.Label(left_col, text="Random Seed (Reproducibility):", font=("Segoe UI", 10, "bold")).pack(anchor=tk.W, pady=(0, 2))
+        ttk.Label(left_col, text="Random Seed (Reproducibility):", font=("Segoe UI", 10, "bold")).pack(
+            anchor=tk.W, pady=(0, 2)
+        )
         seed_box = ttk.Frame(left_col)
         seed_box.pack(anchor=tk.W, pady=(2, 12))
         self.seed_var = tk.StringVar(value="42")
@@ -99,7 +95,9 @@ class SynthesisTabMixin:
         ttk.Button(seed_box, text="🎲 Randomize", command=self._randomize_seed).pack(side=tk.LEFT)
 
         # 4. Anomaly Mutators Checklist
-        ttk.Label(left_col, text="Active Micro-Anomaly Mutators:", font=("Segoe UI", 10, "bold")).pack(anchor=tk.W, pady=(0, 4))
+        ttk.Label(left_col, text="Active Micro-Anomaly Mutators:", font=("Segoe UI", 10, "bold")).pack(
+            anchor=tk.W, pady=(0, 4)
+        )
 
         self.anom_smurfing_var = tk.BooleanVar(value=True)
         self.anom_ghost_var = tk.BooleanVar(value=True)
@@ -144,21 +142,35 @@ class SynthesisTabMixin:
 
         # Enterprise Features Configuration
         ttk.Separator(left_col, orient=tk.HORIZONTAL).pack(fill=tk.X, pady=6)
-        ttk.Label(left_col, text="Enterprise Engine Modules:", font=("Segoe UI", 10, "bold")).pack(anchor=tk.W, pady=(0, 2))
+        ttk.Label(left_col, text="Enterprise Engine Modules:", font=("Segoe UI", 10, "bold")).pack(
+            anchor=tk.W, pady=(0, 2)
+        )
 
         ent_box = ttk.Frame(left_col)
         ent_box.pack(fill=tk.X, pady=2)
         ttk.Label(ent_box, text="Tax Jurisdiction:").pack(side=tk.LEFT, padx=(0, 6))
         self.tax_jurisdiction_var = tk.StringVar(value="GLOBAL")
-        tax_combo = ttk.Combobox(ent_box, textvariable=self.tax_jurisdiction_var, values=["GLOBAL", "US_CA", "EU_DE", "UK", "IN_GST"], state="readonly", width=10)
+        tax_combo = ttk.Combobox(
+            ent_box,
+            textvariable=self.tax_jurisdiction_var,
+            values=["GLOBAL", "US_CA", "EU_DE", "UK", "IN_GST"],
+            state="readonly",
+            width=10,
+        )
         tax_combo.pack(side=tk.LEFT)
 
         self.enable_wht_var = tk.BooleanVar(value=False)
-        cb_wht = ttk.Checkbutton(left_col, text="Withholding Tax: Deduct statutory WHT on disbursements", variable=self.enable_wht_var)
+        cb_wht = ttk.Checkbutton(
+            left_col, text="Withholding Tax: Deduct statutory WHT on disbursements", variable=self.enable_wht_var
+        )
         cb_wht.pack(anchor=tk.W, pady=2)
 
         self.enable_subledgers_var = tk.BooleanVar(value=False)
-        cb_sub = ttk.Checkbutton(left_col, text="Subledgers & 3-Way Match: PO Variance & Inventory Stock", variable=self.enable_subledgers_var)
+        cb_sub = ttk.Checkbutton(
+            left_col,
+            text="Subledgers & 3-Way Match: PO Variance & Inventory Stock",
+            variable=self.enable_subledgers_var,
+        )
         cb_sub.pack(anchor=tk.W, pady=2)
 
         # Primary Generate Button
@@ -203,14 +215,20 @@ class SynthesisTabMixin:
         # Balance Verification Card (Special High-Visibility)
         bal_frame = tk.Frame(kpi_container, bg="#f0fdf4", bd=1, relief="solid")
         bal_frame.pack(fill=tk.X, pady=4, padx=2)
-        tk.Label(bal_frame, text="Double-Entry Invariant Check", bg="#f0fdf4", fg="#166534", font=("Segoe UI", 9, "bold")).pack(anchor=tk.W, padx=8, pady=(4, 0))
-        self.lbl_balance_card = tk.Label(bal_frame, textvariable=self.kpi_balance_status, bg="#f0fdf4", fg="#15803d", font=("Segoe UI", 12, "bold"))
+        tk.Label(
+            bal_frame, text="Double-Entry Invariant Check", bg="#f0fdf4", fg="#166534", font=("Segoe UI", 9, "bold")
+        ).pack(anchor=tk.W, padx=8, pady=(4, 0))
+        self.lbl_balance_card = tk.Label(
+            bal_frame, textvariable=self.kpi_balance_status, bg="#f0fdf4", fg="#15803d", font=("Segoe UI", 12, "bold")
+        )
         self.lbl_balance_card.pack(anchor=tk.W, padx=8, pady=(0, 6))
 
         self._create_kpi_card(kpi_container, "Anomalous Entries Injected", self.kpi_anomalous_entries)
 
         # Anomaly Breakdown Box
-        ttk.Label(kpi_container, text="Injected Anomaly Breakdown:", font=("Segoe UI", 9, "bold")).pack(anchor=tk.W, pady=(8, 2))
+        ttk.Label(kpi_container, text="Injected Anomaly Breakdown:", font=("Segoe UI", 9, "bold")).pack(
+            anchor=tk.W, pady=(8, 2)
+        )
         self.txt_breakdown = tk.Text(kpi_container, height=4, width=38, font=("Consolas", 9), relief="solid", bd=1)
         self.txt_breakdown.pack(fill=tk.X, padx=2)
         self.txt_breakdown.insert(tk.END, "No batch loaded.")
@@ -231,7 +249,7 @@ class SynthesisTabMixin:
         new_seed = random.randint(1000, 999999)
         self.seed_var.set(str(new_seed))
 
-    def _apply_preset(self, count: int, rate: float, anomalies: List[bool]):
+    def _apply_preset(self, count: int, rate: float, anomalies: list[bool]):
         self.entry_count_var.set(count)
         self.anomaly_rate_var.set(rate)
         self._on_rate_slider_change(rate)
@@ -288,8 +306,8 @@ class SynthesisTabMixin:
         count: int,
         rate: float,
         seed: int,
-        enabled: Dict[str, bool],
-        tax_jurisdiction: Optional[str] = None,
+        enabled: dict[str, bool],
+        tax_jurisdiction: str | None = None,
         enable_wht: bool = False,
         enable_subledgers: bool = False,
     ):
@@ -311,7 +329,7 @@ class SynthesisTabMixin:
             err_msg = str(e)
             self.root.after(0, lambda: self._on_generation_error(err_msg))
 
-    def _on_generation_completed(self, summary: Dict[str, Any]):
+    def _on_generation_completed(self, summary: dict[str, Any]):
         self.progress_bar.stop()
         self.progress_bar.pack_forget()
         self.btn_generate.config(state=tk.NORMAL)

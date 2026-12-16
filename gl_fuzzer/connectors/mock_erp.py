@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
-from decimal import Decimal, ROUND_HALF_UP
 import time
-from typing import Any, Dict, List, Optional
-import uuid
+from collections import defaultdict
+from decimal import Decimal
+from typing import Any
 
-from gl_fuzzer.models.coa import ChartOfAccounts
-from gl_fuzzer.models.journal import Batch, DebitCredit, DocumentType, JournalEntry
 from gl_fuzzer.connectors.base import (
     ERPAccountBalance,
     ERPConnectionConfig,
@@ -18,26 +15,28 @@ from gl_fuzzer.connectors.base import (
     ERPPostingResult,
     OpenItem,
 )
+from gl_fuzzer.models.coa import ChartOfAccounts
+from gl_fuzzer.models.journal import DebitCredit, DocumentType, JournalEntry
 
 
 class MockERPConnector(ERPConnector):
     """High-fidelity in-memory ERP simulation tracking live state and enforcing SAP rules."""
 
-    def __init__(self, config: Optional[ERPConnectionConfig] = None, coa: Optional[ChartOfAccounts] = None):
+    def __init__(self, config: ERPConnectionConfig | None = None, coa: ChartOfAccounts | None = None):
         super().__init__(config)
         self.coa = coa or ChartOfAccounts.create_default()
         self.is_connected = False
 
         # In-memory ERP state
-        self.posted_documents: Dict[str, JournalEntry] = {}
-        self.open_items: List[OpenItem] = []
-        self.balances: Dict[str, ERPAccountBalance] = {}  # key: f"{company_code}:{account_number}"
-        self.posting_periods: Dict[int, ERPPeriodStatus] = {
+        self.posted_documents: dict[str, JournalEntry] = {}
+        self.open_items: list[OpenItem] = []
+        self.balances: dict[str, ERPAccountBalance] = {}  # key: f"{company_code}:{account_number}"
+        self.posting_periods: dict[int, ERPPeriodStatus] = {
             p: ERPPeriodStatus(fiscal_year=2026, period=p, is_open=(p <= 12), posting_allowed=(p <= 12))
             for p in range(1, 17)
         }
-        self.customer_credit_limits: Dict[str, Decimal] = defaultdict(lambda: Decimal("500000.00"))
-        self.customer_ar_balances: Dict[str, Decimal] = defaultdict(lambda: Decimal("0.00"))
+        self.customer_credit_limits: dict[str, Decimal] = defaultdict(lambda: Decimal("500000.00"))
+        self.customer_ar_balances: dict[str, Decimal] = defaultdict(lambda: Decimal("0.00"))
         self.document_counter = 1000000000
         self.chaos_mode = False
 
@@ -48,7 +47,7 @@ class MockERPConnector(ERPConnector):
     def disconnect(self) -> None:
         self.is_connected = False
 
-    def test_connection(self) -> Dict[str, Any]:
+    def test_connection(self) -> dict[str, Any]:
         return {
             "status": "HEALTHY",
             "mode": "in_memory_simulation",
@@ -63,13 +62,13 @@ class MockERPConnector(ERPConnector):
     def fetch_chart_of_accounts(self, company_code: str) -> ChartOfAccounts:
         return self.coa
 
-    def fetch_open_items(self, company_code: str, account_type: str = "ALL") -> List[OpenItem]:
+    def fetch_open_items(self, company_code: str, account_type: str = "ALL") -> list[OpenItem]:
         return [i for i in self.open_items if i.company_code == company_code and not i.is_cleared]
 
-    def fetch_account_balances(self, company_code: str, fiscal_year: int) -> Dict[str, ERPAccountBalance]:
+    def fetch_account_balances(self, company_code: str, fiscal_year: int) -> dict[str, ERPAccountBalance]:
         return {k.split(":")[1]: v for k, v in self.balances.items() if k.startswith(f"{company_code}:")}
 
-    def fetch_posting_periods(self, company_code: str, fiscal_year: int) -> Dict[int, ERPPeriodStatus]:
+    def fetch_posting_periods(self, company_code: str, fiscal_year: int) -> dict[int, ERPPeriodStatus]:
         return self.posting_periods
 
     def lock_period(self, period: int) -> None:

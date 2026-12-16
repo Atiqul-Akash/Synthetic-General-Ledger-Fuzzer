@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
 import math
-import random
-from typing import Any, Dict, List, Optional, Tuple, Union
+from decimal import Decimal
+from typing import Any
 
 from gl_fuzzer.legacy_protocols.models import (
     LegacyProtocolType,
@@ -47,7 +46,7 @@ def pack_comp3(val: int, num_bytes: int, signed: bool = True) -> bytes:
 
 def unpack_comp3(data: bytes, signed: bool = True) -> int:
     """Unpacks COBOL COMP-3 bytes into an integer."""
-    nibbles: List[int] = []
+    nibbles: list[int] = []
     for b in data:
         nibbles.append((b >> 4) & 0x0F)
         nibbles.append(b & 0x0F)
@@ -64,7 +63,7 @@ class MainframeSerializer:
 
     @staticmethod
     def serialize_cobol_80col(
-        records: List[Dict[str, Any]],
+        records: list[dict[str, Any]],
     ) -> str:
         """Serializes records to IBM 80-column fixed-width punched-card layout.
 
@@ -101,13 +100,13 @@ class MainframeSerializer:
 
     @staticmethod
     def serialize_cobol_132col(
-        records: List[Dict[str, Any]],
+        records: list[dict[str, Any]],
     ) -> str:
         """Serializes records to IBM 132-column line printer ledger report format."""
         lines = []
         header = (
-            f"SEQ   VOUCHER-ID DATE     ACCOUNT-NO DESCRIPTION                    "
-            f"DC AMOUNT(CENTS)   CURR ENTITY  SUB-LEDGER      AUDIT-HASH  "
+            "SEQ   VOUCHER-ID DATE     ACCOUNT-NO DESCRIPTION                    "
+            "DC AMOUNT(CENTS)   CURR ENTITY  SUB-LEDGER      AUDIT-HASH  "
         ).ljust(132)[:132]
         lines.append(header)
         lines.append("-" * 132)
@@ -132,7 +131,7 @@ class MainframeSerializer:
 
     @staticmethod
     def serialize_ebcdic_binary(
-        records: List[Dict[str, Any]],
+        records: list[dict[str, Any]],
         code_page: str = "cp037",
     ) -> bytes:
         """Serializes records into binary IBM Mainframe EBCDIC CP037 format with COMP-3 fields.
@@ -171,47 +170,47 @@ class MainframeSerializer:
 
     @staticmethod
     def serialize_nacha_ach(
-        entries: List[Dict[str, Any]],
+        entries: list[dict[str, Any]],
         company_name: str = "ENTERPRISE CORP",
         company_id: str = "1234567890",
         originating_dfi: str = "02100002",
     ) -> str:
         """Serializes entries to strict NACHA ACH 94-character fixed-width file format."""
-        file_lines: List[str] = []
+        file_lines: list[str] = []
 
         # Record 1: File Header Record (94 chars)
         rec1 = (
             "1"
             "01"
             f" {originating_dfi[:9].ljust(9)}"  # 10 chars immediate dest
-            f" {company_id[:9].ljust(9)}"        # 10 chars immediate origin
-            "260414"                              # 6 chars date
-            "1430"                                # 4 chars time
-            "A"                                   # 1 char modifier
-            "094"                                 # 3 chars record size
-            "10"                                  # 2 chars blocking factor
-            "1"                                   # 1 char format code
+            f" {company_id[:9].ljust(9)}"  # 10 chars immediate origin
+            "260414"  # 6 chars date
+            "1430"  # 4 chars time
+            "A"  # 1 char modifier
+            "094"  # 3 chars record size
+            "10"  # 2 chars blocking factor
+            "1"  # 1 char format code
             f"{'GLOBAL COMMERCE BANK'.ljust(23)[:23]}"
             f"{company_name.ljust(23)[:23]}"
-            "00000001"                            # 8 chars reference
+            "00000001"  # 8 chars reference
         )
         file_lines.append(rec1[:94].ljust(94))
 
         # Record 5: Batch Header Record (94 chars)
         rec5 = (
             "5"
-            "200"                                 # Service class code (mixed DR/CR)
+            "200"  # Service class code (mixed DR/CR)
             f"{company_name.ljust(16)[:16]}"
             f"{'PAYROLL VENDOR PMT'.ljust(20)[:20]}"
             f"{company_id.ljust(10)[:10]}"
-            "CCD"                                 # Standard entry class
+            "CCD"  # Standard entry class
             f"{'VENDOR PMT'.ljust(10)[:10]}"
-            "260414"                              # Descriptive date
-            "260415"                              # Effective date
-            "   "                                 # Settlement date blank
-            "1"                                   # Originator status
+            "260414"  # Descriptive date
+            "260415"  # Effective date
+            "   "  # Settlement date blank
+            "1"  # Originator status
             f"{originating_dfi[:8].ljust(8)}"
-            "0000001"                             # Batch number
+            "0000001"  # Batch number
         )
         file_lines.append(rec5[:94].ljust(94))
 
@@ -251,8 +250,8 @@ class MainframeSerializer:
                 f"{amt_str}"
                 f"{vend_id}"
                 f"{vend_name}"
-                "  "                              # Discretionary
-                "0"                               # Addenda flag
+                "  "  # Discretionary
+                "0"  # Addenda flag
                 f"{trace_num}"
             )
             file_lines.append(rec6[:94].ljust(94))
@@ -279,9 +278,9 @@ class MainframeSerializer:
         block_count = math.ceil(total_records / 10)
         rec9 = (
             "9"
-            "000001"                             # Batch count
-            f"{block_count:06d}"                 # Block count
-            f"{len(entries):08d}"                # Entry count
+            "000001"  # Batch count
+            f"{block_count:06d}"  # Block count
+            f"{len(entries):08d}"  # Entry count
             f"{entry_hash_10}"
             f"{total_debits_cents:012d}"
             f"{total_credits_cents:012d}"
@@ -297,13 +296,13 @@ class MainframeSerializer:
 
     @staticmethod
     def serialize_bai2(
-        entries: List[Dict[str, Any]],
+        entries: list[dict[str, Any]],
         account_number: str = "987654321",
         currency: str = "USD",
     ) -> str:
         """Serializes entries to BAI2 Cash Management Statement format."""
-        lines: List[str] = [
-            f"01,ENTERPRISE_BANK,ENTERPRISE_CORP,260414,1200,1,80,2/",
+        lines: list[str] = [
+            "01,ENTERPRISE_BANK,ENTERPRISE_CORP,260414,1200,1,80,2/",
             f"02,CORP_TREASURY,260414,1,1200,{currency}/",
             f"03,{account_number},{currency},010,50000000,,,/",
         ]
@@ -326,13 +325,13 @@ class MainframeSerializer:
 
     @staticmethod
     def serialize_swift_mt940(
-        entries: List[Dict[str, Any]],
+        entries: list[dict[str, Any]],
         account_number: str = "US89021000022998877665",
         currency: str = "USD",
         opening_balance: Decimal = Decimal("100000.00"),
     ) -> str:
         """Serializes transactions into standard SWIFT MT940 statement message."""
-        lines: List[str] = [
+        lines: list[str] = [
             ":20:STMT20260414001",
             f":25:{account_number}",
             ":28C:00001/001",
@@ -370,7 +369,7 @@ class MainframeMutator:
     def apply_string_mutations(
         cls,
         raw_text: str,
-        anomalies: List[ProtocolFuzzAnomaly],
+        anomalies: list[ProtocolFuzzAnomaly],
     ) -> str:
         mutated = raw_text
         for anomaly in anomalies:
@@ -415,7 +414,7 @@ class MainframeMutator:
     def apply_binary_mutations(
         cls,
         raw_bytes: bytes,
-        anomalies: List[ProtocolFuzzAnomaly],
+        anomalies: list[ProtocolFuzzAnomaly],
     ) -> bytes:
         data = bytearray(raw_bytes)
         for anomaly in anomalies:
@@ -429,7 +428,7 @@ class MainframeMutator:
                 data.extend(b"\x00\x00\x00\x00\x00\x00")
             elif anomaly == ProtocolFuzzAnomaly.BUFFER_OVERFLOW:
                 # Append 4096 arbitrary binary bytes
-                data.extend(b"\xFF" * 4096)
+                data.extend(b"\xff" * 4096)
         return bytes(data)
 
 
@@ -440,8 +439,8 @@ class MainframeEngine:
     def generate_payload(
         cls,
         protocol: LegacyProtocolType,
-        records: List[Dict[str, Any]],
-        anomalies: Optional[List[ProtocolFuzzAnomaly]] = None,
+        records: list[dict[str, Any]],
+        anomalies: list[ProtocolFuzzAnomaly] | None = None,
         **kwargs: Any,
     ) -> LegacySerializationResult:
         applied = anomalies or []

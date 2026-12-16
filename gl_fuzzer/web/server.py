@@ -4,24 +4,20 @@ from __future__ import annotations
 
 import http.server
 import json
-import os
-from pathlib import Path
+import shutil
 import socketserver
 import threading
 import urllib.parse
 import webbrowser
+from pathlib import Path
+from typing import Any
 
 from gl_fuzzer.paths import get_asset_path
 from gl_fuzzer.web.state import GLAppState
-from gl_fuzzer.web.routes import audit, downloads, frontiers, fuzzing, generation
 
 _TEMPLATE_PATH = Path(__file__).resolve().parent / "templates" / "index.html"
 HTML_TEMPLATE = _TEMPLATE_PATH.read_text(encoding="utf-8") if _TEMPLATE_PATH.exists() else ""
 HTML_DASHBOARD = HTML_TEMPLATE
-
-
-
-
 
 
 # Global app state instance
@@ -41,7 +37,11 @@ class GLWebRequestHandler(http.server.BaseHTTPRequestHandler):
             static_name = Path(urllib.parse.unquote(path.replace("/static/", "", 1))).name
             asset_path = get_asset_path(static_name)
             if static_name.endswith((".css", ".js")) and asset_path.exists():
-                ctype = "text/css; charset=utf-8" if static_name.endswith(".css") else "application/javascript; charset=utf-8"
+                ctype = (
+                    "text/css; charset=utf-8"
+                    if static_name.endswith(".css")
+                    else "application/javascript; charset=utf-8"
+                )
                 payload = asset_path.read_bytes()
                 self.send_response(200)
                 self.send_header("Content-Type", ctype)
@@ -197,7 +197,6 @@ class GLWebRequestHandler(http.server.BaseHTTPRequestHandler):
                 self._send_json(doc_res)
             else:
                 self.send_error(404, "Unknown API endpoint")
-
 
         except Exception as e:
             self._send_json({"error": str(e), "status": "ERROR"}, status=500)

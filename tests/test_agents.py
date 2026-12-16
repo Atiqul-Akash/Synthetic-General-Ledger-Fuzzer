@@ -1,25 +1,20 @@
 """Automated unit test suite for Autonomous Generative LLM Social Engineering Fraud Agents."""
 
-from decimal import Decimal
-from pathlib import Path
 import tempfile
-import pytest
+from pathlib import Path
 
-from gl_fuzzer.agents.models import (
-    AgentPersona,
-    DialogueTurn,
-    LLMConfig,
-    LLMProviderType,
-    PersuasionTactic,
-    SocialEngineeringThread,
-)
 from gl_fuzzer.agents.engine import (
     AuditorDeceptionAgent,
     CollusiveVendorAgent,
     ExecutivePretextAgent,
-    HeuristicGenerativeEngine,
     MockHeuristicProvider,
     MultiTurnDialogueSimulator,
+)
+from gl_fuzzer.agents.models import (
+    AgentPersona,
+    DialogueTurn,
+    PersuasionTactic,
+    SocialEngineeringThread,
 )
 from gl_fuzzer.documents.email_generator import EmailThreadGenerator
 

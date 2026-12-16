@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 import hashlib
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from gl_fuzzer.remediation.models import (
     CompensatingControl,
-    PatchVerificationStatus,
     RemediationPatch,
     RemediationTargetType,
 )
@@ -17,7 +16,7 @@ class RemediationAdvisor:
     """Expert system producing deployable ERP patches, SQL constraints, and SOX controls."""
 
     @classmethod
-    def advise_for_finding(cls, finding: Dict[str, Any]) -> RemediationPatch:
+    def advise_for_finding(cls, finding: dict[str, Any]) -> RemediationPatch:
         """Analyzes a vulnerability or audit breach and generates a self-contained RemediationPatch."""
         ftype = str(finding.get("finding_type", "")).upper()
         desc = str(finding.get("description", ""))
@@ -244,8 +243,7 @@ class RemediationAdvisor:
     @classmethod
     def _remediate_generic_imbalance(cls, vuln_id: str, desc: str) -> RemediationPatch:
         sql_ddl = (
-            "ALTER TABLE journal_entries ADD CONSTRAINT chk_zero_sum_balance\n"
-            "CHECK (total_debits = total_credits);\n"
+            "ALTER TABLE journal_entries ADD CONSTRAINT chk_zero_sum_balance\nCHECK (total_debits = total_credits);\n"
         )
         return RemediationPatch(
             patch_id=f"PATCH_BAL_{vuln_id[:6]}",

@@ -4,18 +4,18 @@ from __future__ import annotations
 
 import hashlib
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any
 
-from gl_fuzzer.models.coa import ChartOfAccounts
-from gl_fuzzer.models.journal import JournalEntry
 from gl_fuzzer.connectors.mock_erp import MockERPConnector
 from gl_fuzzer.fuzzing.target import ERPExecutionTarget, TargetExecutionResult, TargetStatus
+from gl_fuzzer.models.coa import ChartOfAccounts
+from gl_fuzzer.models.journal import JournalEntry
 
 
 class MockEnterpriseERPApplication(ERPExecutionTarget):
     """Realistic enterprise ERP posting target tracking control bypasses and server crashes."""
 
-    def __init__(self, coa: Optional[ChartOfAccounts] = None):
+    def __init__(self, coa: ChartOfAccounts | None = None):
         self.coa = coa or ChartOfAccounts.create_default()
         self.erp = MockERPConnector(coa=self.coa)
         self.erp.connect()
@@ -26,7 +26,7 @@ class MockEnterpriseERPApplication(ERPExecutionTarget):
         self.erp.connect()
         self.execution_count = 0
 
-    def get_health(self) -> Dict[str, Any]:
+    def get_health(self) -> dict[str, Any]:
         return {
             "status": "UP",
             "type": "MockEnterpriseERPApplication",

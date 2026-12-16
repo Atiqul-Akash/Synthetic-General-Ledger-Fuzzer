@@ -4,10 +4,8 @@ from __future__ import annotations
 
 import random
 import uuid
-from typing import Any, Dict, List, Optional, Tuple
 
 from gl_fuzzer.mdm.models import (
-    CustomerMaster,
     EmployeeMaster,
     MDMAnomalyRecord,
     MDMAnomalyType,
@@ -21,13 +19,15 @@ class VendorSybilMutator:
     SUFFIXES = [" LLC", " Corp", " Inc", " Logistics", " Services", " Holdings", " Group"]
 
     @classmethod
-    def mutate(cls, base_vendor: VendorMaster, rng: Optional[random.Random] = None) -> Tuple[VendorMaster, MDMAnomalyRecord]:
+    def mutate(
+        cls, base_vendor: VendorMaster, rng: random.Random | None = None
+    ) -> tuple[VendorMaster, MDMAnomalyRecord]:
         r = rng or random.Random(42)
         base_name = base_vendor.name
-        orig_suffix: Optional[str] = None
+        orig_suffix: str | None = None
         for s in cls.SUFFIXES:
             if base_name.endswith(s):
-                base_name = base_name[:-len(s)]
+                base_name = base_name[: -len(s)]
                 orig_suffix = s
                 break
 
@@ -86,8 +86,8 @@ class BankRoutingTamperingMutator:
         cls,
         vendor: VendorMaster,
         tamper_date: str = "2026-04-14",
-        rng: Optional[random.Random] = None,
-    ) -> Tuple[VendorMaster, MDMAnomalyRecord]:
+        rng: random.Random | None = None,
+    ) -> tuple[VendorMaster, MDMAnomalyRecord]:
         r = rng or random.Random(42)
         old_routing = vendor.bank_routing_number
         old_account = vendor.bank_account_number
@@ -108,7 +108,7 @@ class BankRoutingTamperingMutator:
             anomaly_type=MDMAnomalyType.BANK_ROUTING_TAMPERING_24H,
             target_id=vendor.vendor_id,
             entity_type="VENDOR",
-            description=f"Unauthorized vendor bank account mutation 24h prior to scheduled disbursement run",
+            description="Unauthorized vendor bank account mutation 24h prior to scheduled disbursement run",
             audit_evidence={
                 "vendor_id": vendor.vendor_id,
                 "vendor_name": vendor.name,
@@ -130,8 +130,8 @@ class EmployeeVendorCollusionMutator:
     def mutate(
         cls,
         employee: EmployeeMaster,
-        rng: Optional[random.Random] = None,
-    ) -> Tuple[VendorMaster, MDMAnomalyRecord]:
+        rng: random.Random | None = None,
+    ) -> tuple[VendorMaster, MDMAnomalyRecord]:
         r = rng or random.Random(42)
         vendor_id = f"VEND_COLLUDE_{employee.employee_id}"
         vendor_name = f"{employee.name.split()[-1]} Advisory Group LLC"

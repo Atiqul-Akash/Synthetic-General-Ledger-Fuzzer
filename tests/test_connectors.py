@@ -1,19 +1,14 @@
 """Comprehensive unit tests for ERP connectors and high-fidelity mock simulator."""
 
 from decimal import Decimal
-import pytest
 
 from gl_fuzzer.connectors.base import (
     ERPConnectionConfig,
-    ERPConnector,
-    ERPPostingResult,
-    OpenItem,
 )
 from gl_fuzzer.connectors.mock_erp import MockERPConnector
 from gl_fuzzer.connectors.odata_connector import ODataV4Connector
 from gl_fuzzer.connectors.oracle_connector import OracleRESTConnector
 from gl_fuzzer.connectors.rfc_connector import SAPRFCConnector
-from gl_fuzzer.models.coa import ChartOfAccounts
 from gl_fuzzer.models.journal import DebitCredit, DocumentType, JournalEntry, LineItem
 
 

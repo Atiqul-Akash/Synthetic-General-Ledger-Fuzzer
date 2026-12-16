@@ -1,9 +1,9 @@
 """Unit tests for Chart of Accounts and Journal Entry models."""
 
 from decimal import Decimal
-import pytest
-from gl_fuzzer.models.coa import Account, AccountType, ChartOfAccounts, NormalBalance
-from gl_fuzzer.models.journal import Batch, DebitCredit, DocumentType, JournalEntry, LineItem
+
+from gl_fuzzer.models.coa import AccountType, ChartOfAccounts, NormalBalance
+from gl_fuzzer.models.journal import DebitCredit, JournalEntry, LineItem
 
 
 def test_coa_creation_and_lookup():

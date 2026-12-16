@@ -1,6 +1,6 @@
 """Offline Web Studio package."""
 
-from gl_fuzzer.web.server import GLWebRequestHandler, HTML_TEMPLATE, ThreadedTCPServer, start_web_gui, state
+from gl_fuzzer.web.server import HTML_TEMPLATE, GLWebRequestHandler, ThreadedTCPServer, start_web_gui, state
 from gl_fuzzer.web.state import GLAppState
 
 __all__ = ["GLAppState", "GLWebRequestHandler", "HTML_TEMPLATE", "ThreadedTCPServer", "start_web_gui", "state"]

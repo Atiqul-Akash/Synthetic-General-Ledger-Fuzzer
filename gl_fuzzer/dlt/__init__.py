@@ -1,20 +1,5 @@
 """Cryptographic Triple-Entry, Merkle proofs, and Distributed Ledger (DLT) modules."""
 
-from gl_fuzzer.dlt.merkle_ledger import (
-    MerkleIntegrityError,
-    MerkleLedger,
-    MerkleProofStep,
-    TripleEntryReceipt,
-)
-from gl_fuzzer.dlt.fabric_driver import (
-    EndorsementPolicyMismatch,
-    FabricConsensusError,
-    FabricLedgerSimulator,
-    OutdatedStateCommitment,
-    RWSetVersionConflict,
-    ReadWriteSet,
-    VersionedValue,
-)
 from gl_fuzzer.dlt.evm_driver import (
     EVMError,
     EVMSmartContractSimulator,
@@ -22,6 +7,21 @@ from gl_fuzzer.dlt.evm_driver import (
     IntegerUnderflowError,
     ReentrancyExploitError,
     StorageCollisionError,
+)
+from gl_fuzzer.dlt.fabric_driver import (
+    EndorsementPolicyMismatch,
+    FabricConsensusError,
+    FabricLedgerSimulator,
+    OutdatedStateCommitment,
+    ReadWriteSet,
+    RWSetVersionConflict,
+    VersionedValue,
+)
+from gl_fuzzer.dlt.merkle_ledger import (
+    MerkleIntegrityError,
+    MerkleLedger,
+    MerkleProofStep,
+    TripleEntryReceipt,
 )
 
 __all__ = [

@@ -1,9 +1,9 @@
 """Test suite for High-Performance MultiCoreSynthesisEngine."""
 
-from pathlib import Path
 import tempfile
+from pathlib import Path
+
 import pyarrow.parquet as pq
-import pytest
 
 from gl_fuzzer.generators.parallel_engine import MultiCoreSynthesisEngine
 

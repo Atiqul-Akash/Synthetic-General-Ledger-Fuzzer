@@ -2,20 +2,20 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
-from decimal import Decimal, ROUND_HALF_UP
-import math
 import time
-from typing import Generator, List, Optional, Tuple
+from collections.abc import Generator
+from datetime import date, datetime
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
+
 import numpy as np
 
-from gl_fuzzer.models.coa import ChartOfAccounts
-from gl_fuzzer.models.journal import Batch, DebitCredit, DocumentType, JournalEntry, LineItem
-from gl_fuzzer.models.manifest import AnomalyRecord
-from gl_fuzzer.models.currency import Currency, ExchangeRateProvider
-from gl_fuzzer.generators.macro_calendar import MacroCalendarModulator
 from gl_fuzzer.generators.base_engine import BaseSynthesisEngine
-from gl_fuzzer.anomalies.pipeline import AnomalyPipeline
+from gl_fuzzer.generators.macro_calendar import MacroCalendarModulator
+from gl_fuzzer.models.coa import ChartOfAccounts
+from gl_fuzzer.models.currency import Currency, ExchangeRateProvider
+from gl_fuzzer.models.journal import DebitCredit, JournalEntry
+from gl_fuzzer.models.manifest import AnomalyRecord
 
 
 class ChunkedSynthesisEngine:
@@ -23,8 +23,8 @@ class ChunkedSynthesisEngine:
 
     def __init__(
         self,
-        coa: Optional[ChartOfAccounts] = None,
-        seed: Optional[int] = 42,
+        coa: ChartOfAccounts | None = None,
+        seed: int | None = 42,
         multi_currency: bool = False,
         macro_seasonality: bool = False,
         base_currency: str = "USD",
@@ -41,9 +41,11 @@ class ChunkedSynthesisEngine:
         self.fx_provider = ExchangeRateProvider(seed=seed) if multi_currency else None
         self.macro_calendar = MacroCalendarModulator(rng=self.rng) if macro_seasonality else None
         self.base_engine = BaseSynthesisEngine(coa=self.coa, seed=seed)
+        from gl_fuzzer.anomalies.pipeline import AnomalyPipeline
+
         self.anomaly_pipeline = AnomalyPipeline(coa=self.coa, seed=seed)
 
-    def _apply_multi_currency_and_seasonality(self, entries: List[JournalEntry]) -> List[JournalEntry]:
+    def _apply_multi_currency_and_seasonality(self, entries: list[JournalEntry]) -> list[JournalEntry]:
         """Enriches entries with multi-currency valuations and seasonal date shifts."""
         if not self.multi_currency and not self.macro_seasonality:
             return entries
@@ -123,17 +125,29 @@ class ChunkedSynthesisEngine:
                     delta_local = entry.total_debits_local - entry.total_credits_local
                     if delta_local != Decimal("0.00") and len(entry.lines) >= 2:
                         # Adjust the largest credit line to safely absorb rounding fractional cent without going <= 0
-                        credit_lines = [l for l in entry.lines if l.debit_credit == DebitCredit.CREDIT and l.amount_local is not None]
+                        credit_lines = [
+                            l
+                            for l in entry.lines
+                            if l.debit_credit == DebitCredit.CREDIT and l.amount_local is not None
+                        ]
                         if credit_lines:
                             target_line = max(credit_lines, key=lambda l: l.amount_local or Decimal("0.00"))
-                            target_line.amount_local = (target_line.amount_local + delta_local).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                            target_line.amount_local = (target_line.amount_local + delta_local).quantize(
+                                Decimal("0.01"), rounding=ROUND_HALF_UP
+                            )
 
                     delta_group = entry.total_debits_group - entry.total_credits_group
                     if delta_group != Decimal("0.00") and len(entry.lines) >= 2:
-                        credit_lines_g = [l for l in entry.lines if l.debit_credit == DebitCredit.CREDIT and l.amount_group is not None]
+                        credit_lines_g = [
+                            l
+                            for l in entry.lines
+                            if l.debit_credit == DebitCredit.CREDIT and l.amount_group is not None
+                        ]
                         if credit_lines_g:
                             target_line_g = max(credit_lines_g, key=lambda l: l.amount_group or Decimal("0.00"))
-                            target_line_g.amount_group = (target_line_g.amount_group + delta_group).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                            target_line_g.amount_group = (target_line_g.amount_group + delta_group).quantize(
+                                Decimal("0.01"), rounding=ROUND_HALF_UP
+                            )
 
         return entries
 
@@ -142,12 +156,12 @@ class ChunkedSynthesisEngine:
         total_entries: int,
         chunk_size: int = 10_000,
         anomaly_rate: float = 0.05,
-        stream_publisher: Optional[Any] = None,
+        stream_publisher: Any | None = None,
         stream_topic: str = "gl.transactions.v1",
-        rate_limit_eps: Optional[int] = None,
-    ) -> Generator[Tuple[List[JournalEntry], List[AnomalyRecord]], None, None]:
+        rate_limit_eps: int | None = None,
+    ) -> Generator[tuple[list[JournalEntry], list[AnomalyRecord]], None, None]:
         """Yields streaming chunks of balanced and fuzzed journal entries.
-        
+
         Yields: (entries_chunk, anomaly_records_chunk)
         """
         remaining = total_entries
@@ -161,7 +175,7 @@ class ChunkedSynthesisEngine:
             batch = self.base_engine.generate_batch(batch_id=batch_id, target_entry_count=current_chunk_size)
 
             # 2. Inject calibrated micro-anomalies first so amounts and entries are finalized
-            anom_records: List[AnomalyRecord] = []
+            anom_records: list[AnomalyRecord] = []
             if anomaly_rate > 0.0:
                 anom_records = self.anomaly_pipeline.inject_anomalies(batch=batch, overall_anomaly_rate=anomaly_rate)
 

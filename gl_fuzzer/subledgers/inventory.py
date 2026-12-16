@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
-from datetime import datetime, timezone
-from decimal import Decimal, ROUND_HALF_UP
-from enum import Enum
-from typing import Dict, List, Optional, Tuple, Any
 import uuid
+from datetime import datetime, timezone
+from decimal import ROUND_HALF_UP, Decimal
+from enum import Enum
+
 from pydantic import BaseModel, Field
 
 
@@ -19,12 +18,14 @@ class CostingMethod(str, Enum):
 
 class FIFOLayer(BaseModel):
     """Represents a lot layer for FIFO inventory valuation."""
+
     quantity: Decimal
     unit_price: Decimal
 
 
 class MaterialMasterItem(BaseModel):
     """Represents an active material SKU in the enterprise material master catalogue."""
+
     material_number: str = Field(..., description="Unique material identifier (MATNR, e.g. 'MAT-1001')")
     description: str = Field(..., description="Product description")
     unit_of_measure: str = Field(default="EA", description="Base Unit of Measure (MEINS)")
@@ -33,11 +34,12 @@ class MaterialMasterItem(BaseModel):
     safety_stock_qty: int = Field(default=100, description="Minimum safety stock threshold")
     reorder_point_qty: int = Field(default=250, description="Replenishment trigger point")
     costing_method: CostingMethod = Field(default=CostingMethod.MOVING_AVERAGE)
-    fifo_layers: List[FIFOLayer] = Field(default_factory=list)
+    fifo_layers: list[FIFOLayer] = Field(default_factory=list)
 
 
 class BinLocation(BaseModel):
     """Represents a physical storage bin in a warehouse facility."""
+
     plant: str = Field(default="1000", description="Plant / Facility Code (WERKS)")
     storage_location: str = Field(default="0001", description="Storage Location (LGORT)")
     bin_id: str = Field(default="BIN-A1-01", description="Physical shelf/bin identifier")
@@ -47,6 +49,7 @@ class BinLocation(BaseModel):
 
 class StockMovement(BaseModel):
     """Audit log of physical and valuation movement in the warehouse."""
+
     movement_id: str
     material_number: str
     movement_type: str  # 101_GR_PO, 201_GI_COST_CENTER, 601_GI_SALES_ORDER, 701_PHYSICAL_COUNT_ADJUST
@@ -63,14 +66,14 @@ class WarehouseInventory:
     """Stateful physical warehouse simulator managing bins and dynamic moving average costs."""
 
     def __init__(self):
-        self.materials: Dict[str, MaterialMasterItem] = {}
-        self.bins: Dict[Tuple[str, str, str, str], BinLocation] = {}  # (plant, sloc, bin_id, matnr)
-        self.movements: List[StockMovement] = []
+        self.materials: dict[str, MaterialMasterItem] = {}
+        self.bins: dict[tuple[str, str, str, str], BinLocation] = {}  # (plant, sloc, bin_id, matnr)
+        self.movements: list[StockMovement] = []
 
     def register_material(self, item: MaterialMasterItem) -> None:
         self.materials[item.material_number] = item
 
-    def get_material(self, material_number: str) -> Optional[MaterialMasterItem]:
+    def get_material(self, material_number: str) -> MaterialMasterItem | None:
         return self.materials.get(material_number)
 
     def _get_or_create_bin(self, plant: str, storage_location: str, bin_id: str, material_number: str) -> BinLocation:
@@ -180,7 +183,11 @@ class WarehouseInventory:
             if remaining > Decimal("0.00"):
                 accumulated_val += remaining * mat.moving_avg_price
             total_val = accumulated_val.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-            unit_cost = (total_val / qty_dec).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) if qty_dec > Decimal("0") else mat.moving_avg_price
+            unit_cost = (
+                (total_val / qty_dec).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                if qty_dec > Decimal("0")
+                else mat.moving_avg_price
+            )
         else:
             unit_cost = mat.moving_avg_price
             total_val = (qty_dec * unit_cost).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -208,7 +215,7 @@ class WarehouseInventory:
         plant: str = "1000",
         storage_location: str = "0001",
         bin_id: str = "BIN-A1-01",
-    ) -> Tuple[Decimal, Decimal, StockMovement]:
+    ) -> tuple[Decimal, Decimal, StockMovement]:
         """Reconciles physical count against book inventory, computing shrinkage or surplus."""
         mat = self.materials.get(material_number)
         if not mat:

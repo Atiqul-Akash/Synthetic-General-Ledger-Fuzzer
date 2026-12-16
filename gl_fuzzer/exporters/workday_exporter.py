@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from pathlib import Path
-from typing import Dict, List, Tuple
 import xml.etree.ElementTree as ET
+from pathlib import Path
 from xml.dom import minidom
 
 from gl_fuzzer.models.journal import DebitCredit, JournalEntry
@@ -18,10 +17,10 @@ class WorkdayExporter:
     @classmethod
     def export(
         cls,
-        entries: List[JournalEntry],
+        entries: list[JournalEntry],
         output_dir: str | Path,
         prefix: str = "WORKDAY",
-    ) -> Dict[str, Tuple[Path, str]]:
+    ) -> dict[str, tuple[Path, str]]:
         out_dir = Path(output_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -54,7 +53,9 @@ class WorkdayExporter:
                 line_elem = ET.SubElement(lines_elem, "bsvc:Journal_Line_Data")
                 ET.SubElement(line_elem, "bsvc:Line_Number").text = str(line.line_number)
                 ET.SubElement(line_elem, "bsvc:Ledger_Account_Reference").text = line.account_code
-                ET.SubElement(line_elem, "bsvc:Debit_Credit").text = "Debit" if line.debit_credit == DebitCredit.DEBIT else "Credit"
+                ET.SubElement(line_elem, "bsvc:Debit_Credit").text = (
+                    "Debit" if line.debit_credit == DebitCredit.DEBIT else "Credit"
+                )
                 ET.SubElement(line_elem, "bsvc:Amount").text = f"{line.amount:.2f}"
                 ET.SubElement(line_elem, "bsvc:Memo").text = line.line_text or line.account_name
 

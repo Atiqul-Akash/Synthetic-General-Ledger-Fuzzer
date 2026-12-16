@@ -7,15 +7,12 @@ characteristic of fabricated invoices, duplicate billing, or kickback schemes.
 
 from __future__ import annotations
 
-from decimal import Decimal, ROUND_HALF_UP
-from typing import List
+from decimal import ROUND_HALF_UP, Decimal
 
-import uuid
-
-from gl_fuzzer.models.journal import Batch
-from gl_fuzzer.models.manifest import AnomalyRecord, AnomalyType, SOXControlRef
 from gl_fuzzer.anomalies.base_mutator import BaseAnomalyMutator, MutationContext
 from gl_fuzzer.generators.distributions import BenfordDistribution
+from gl_fuzzer.models.journal import Batch
+from gl_fuzzer.models.manifest import AnomalyRecord, AnomalyType, SOXControlRef
 
 
 class BenfordSkewMutator(BaseAnomalyMutator):
@@ -23,7 +20,9 @@ class BenfordSkewMutator(BaseAnomalyMutator):
 
     anomaly_type = AnomalyType.BENFORD_SKEW
     sox_control = SOXControlRef.FORENSIC_BENFORD
-    audit_script = "AUDIT-SCRIPT-DATA-001: Chi-Square / Kuiper goodness-of-fit test against Benford logarithmic distribution"
+    audit_script = (
+        "AUDIT-SCRIPT-DATA-001: Chi-Square / Kuiper goodness-of-fit test against Benford logarithmic distribution"
+    )
     risk_level = "HIGH"
 
     def __init__(self, distortion_mode: str = "spike_789"):
@@ -35,8 +34,8 @@ class BenfordSkewMutator(BaseAnomalyMutator):
         batch: Batch,
         context: MutationContext,
         injection_rate: float = 0.08,
-    ) -> List[AnomalyRecord]:
-        records: List[AnomalyRecord] = []
+    ) -> list[AnomalyRecord]:
+        records: list[AnomalyRecord] = []
         if not batch.entries or injection_rate <= 0.0:
             return records
 
@@ -49,12 +48,10 @@ class BenfordSkewMutator(BaseAnomalyMutator):
         if not candidates:
             return records
 
-        selected_entries = context.rng.choice(
-            candidates, size=min(target_count, len(candidates)), replace=False
-        )
+        selected_entries = context.rng.choice(candidates, size=min(target_count, len(candidates)), replace=False)
 
         for entry in selected_entries:
-            anomaly_id = f"ANOM_BENFORD_{f"{int(context.rng.integers(0, 0xFFFFFFFF)):08X}"}"
+            anomaly_id = f"ANOM_BENFORD_{f'{int(context.rng.integers(0, 0xFFFFFFFF)):08X}'}"
 
             if self.distortion_mode == "spike_789":
                 target_digit = BenfordDistribution.sample_skewed_first_digit(context.rng, bias_digits=(7, 8, 9))
@@ -80,7 +77,6 @@ class BenfordSkewMutator(BaseAnomalyMutator):
                 if line.amount_group is not None:
                     rate_grp = getattr(line, "exchange_rate_group", Decimal("1.000000")) or Decimal("1.000000")
                     line.amount_group = (new_amount_dec * rate_grp).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-
 
             entry.is_anomaly = True
             entry.anomaly_ids.append(anomaly_id)

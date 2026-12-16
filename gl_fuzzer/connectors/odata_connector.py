@@ -4,11 +4,9 @@ from __future__ import annotations
 
 import json
 import os
-from typing import Any, Dict, List, Optional
 import urllib.request
+from typing import Any
 
-from gl_fuzzer.models.coa import ChartOfAccounts
-from gl_fuzzer.models.journal import Batch, JournalEntry
 from gl_fuzzer.connectors.base import (
     ERPAccountBalance,
     ERPConnectionConfig,
@@ -18,19 +16,21 @@ from gl_fuzzer.connectors.base import (
     OpenItem,
 )
 from gl_fuzzer.connectors.mock_erp import MockERPConnector
+from gl_fuzzer.models.coa import ChartOfAccounts
+from gl_fuzzer.models.journal import JournalEntry
 
 
 class ODataV4Connector(ERPConnector):
     """SAP S/4HANA OData V4 client for live cloud ERP synchronization."""
 
-    def __init__(self, config: Optional[ERPConnectionConfig] = None, coa: Optional[ChartOfAccounts] = None):
+    def __init__(self, config: ERPConnectionConfig | None = None, coa: ChartOfAccounts | None = None):
         env_host = os.environ.get("SAP_ODATA_HOST")
         env_port = int(os.environ.get("SAP_ODATA_PORT", "8000"))
         if config is None and env_host:
             config = ERPConnectionConfig(host=env_host, port=env_port)
         super().__init__(config)
         self.mock_fallback = MockERPConnector(config=self.config, coa=coa)
-        self.csrf_token: Optional[str] = None
+        self.csrf_token: str | None = None
         self.scheme = "http" if self.config.port in (80, 8000, 8080) else "https"
         self.use_live = bool(self.config.host and self.config.host not in ("localhost", "127.0.0.1", ""))
 
@@ -58,7 +58,7 @@ class ODataV4Connector(ERPConnector):
         self.csrf_token = None
         self.mock_fallback.disconnect()
 
-    def test_connection(self) -> Dict[str, Any]:
+    def test_connection(self) -> dict[str, Any]:
         if self.use_live and self.is_connected:
             return {
                 "status": "CONNECTED_LIVE",
@@ -76,13 +76,13 @@ class ODataV4Connector(ERPConnector):
     def fetch_chart_of_accounts(self, company_code: str) -> ChartOfAccounts:
         return self.mock_fallback.fetch_chart_of_accounts(company_code)
 
-    def fetch_open_items(self, company_code: str, account_type: str = "ALL") -> List[OpenItem]:
+    def fetch_open_items(self, company_code: str, account_type: str = "ALL") -> list[OpenItem]:
         return self.mock_fallback.fetch_open_items(company_code, account_type)
 
-    def fetch_account_balances(self, company_code: str, fiscal_year: int) -> Dict[str, ERPAccountBalance]:
+    def fetch_account_balances(self, company_code: str, fiscal_year: int) -> dict[str, ERPAccountBalance]:
         return self.mock_fallback.fetch_account_balances(company_code, fiscal_year)
 
-    def fetch_posting_periods(self, company_code: str, fiscal_year: int) -> Dict[int, ERPPeriodStatus]:
+    def fetch_posting_periods(self, company_code: str, fiscal_year: int) -> dict[int, ERPPeriodStatus]:
         return self.mock_fallback.fetch_posting_periods(company_code, fiscal_year)
 
     def post_journal_entry(self, entry: JournalEntry) -> ERPPostingResult:

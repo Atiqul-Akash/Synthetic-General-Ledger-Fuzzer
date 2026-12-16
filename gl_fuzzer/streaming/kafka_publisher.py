@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
 import hashlib
 import os
 import threading
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from collections import defaultdict
+from typing import Any
 
 from gl_fuzzer.models.journal import Batch, JournalEntry
 from gl_fuzzer.models.manifest import AnomalyRecord
@@ -26,7 +26,7 @@ class EmbeddedKafkaBroker:
         self.default_partitions = default_partitions
         self._lock = threading.Lock()
         # topic -> partition_id -> list of records
-        self._topics: Dict[str, Dict[int, List[Dict[str, Any]]]] = defaultdict(
+        self._topics: dict[str, dict[int, list[dict[str, Any]]]] = defaultdict(
             lambda: {p: [] for p in range(self.default_partitions)}
         )
 
@@ -35,8 +35,8 @@ class EmbeddedKafkaBroker:
         topic: str,
         key: str,
         value: bytes,
-        partition: Optional[int] = None,
-    ) -> Tuple[int, int]:
+        partition: int | None = None,
+    ) -> tuple[int, int]:
         """Appends record to partition and returns (partition_id, offset)."""
         with self._lock:
             parts = self._topics[topic]
@@ -49,12 +49,14 @@ class EmbeddedKafkaBroker:
 
             records = parts[p_id]
             offset = len(records)
-            records.append({
-                "offset": offset,
-                "key": key,
-                "value": value,
-                "timestamp_ms": int(time.time() * 1000),
-            })
+            records.append(
+                {
+                    "offset": offset,
+                    "key": key,
+                    "value": value,
+                    "timestamp_ms": int(time.time() * 1000),
+                }
+            )
             return p_id, offset
 
     def get_message_count(self, topic: str) -> int:
@@ -69,7 +71,7 @@ class EmbeddedKafkaBroker:
         partition: int = 0,
         start_offset: int = 0,
         limit: int = 100,
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         with self._lock:
             if topic not in self._topics or partition not in self._topics[topic]:
                 return []
@@ -82,7 +84,7 @@ class KafkaGLPublisher(GLStreamPublisher):
 
     def __init__(
         self,
-        bootstrap_servers: Optional[str] = None,
+        bootstrap_servers: str | None = None,
         num_partitions: int = 4,
         use_cloudevents: bool = True,
     ):
@@ -98,12 +100,14 @@ class KafkaGLPublisher(GLStreamPublisher):
         # Check for live Kafka drivers
         try:
             from confluent_kafka import Producer  # type: ignore
+
             if resolved_servers not in ("localhost:9092", "embedded"):
                 self.live_producer = Producer({"bootstrap.servers": resolved_servers})
                 self.use_live = True
         except ImportError:
             try:
                 from kafka import KafkaProducer  # type: ignore
+
                 if resolved_servers not in ("localhost:9092", "embedded"):
                     self.live_producer = KafkaProducer(bootstrap_servers=resolved_servers)
                     self.use_live = True
@@ -159,10 +163,10 @@ class KafkaGLPublisher(GLStreamPublisher):
         self,
         batch: Batch,
         topic: str = "gl.transactions.v1",
-        rate_limit_eps: Optional[int] = None,
+        rate_limit_eps: int | None = None,
     ) -> StreamBatchResult:
         start = time.perf_counter()
-        results: List[StreamPublishResult] = []
+        results: list[StreamPublishResult] = []
         delay = (1.0 / rate_limit_eps) if (rate_limit_eps and rate_limit_eps > 0) else 0.0
 
         for entry in batch.entries:

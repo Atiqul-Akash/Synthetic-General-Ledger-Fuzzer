@@ -7,30 +7,32 @@ excite subsequent payment clearance intensities according to contractual credit 
 
 from __future__ import annotations
 
+import math
 from datetime import date, timedelta
 from enum import Enum
-import math
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any
+
 import numpy as np
 
 
 class PaymentTerms(str, Enum):
     """Standard corporate payment and credit terms."""
-    DUE_ON_RECEIPT = "DUE_ON_RECEIPT"     # Immediate settlement (0-2 days)
-    NET_15 = "NET_15"                     # Net 15 days
-    NET_30 = "NET_30"                     # Standard corporate Net 30
-    NET_60 = "NET_60"                     # Extended supply chain Net 60
+
+    DUE_ON_RECEIPT = "DUE_ON_RECEIPT"  # Immediate settlement (0-2 days)
+    NET_15 = "NET_15"  # Net 15 days
+    NET_30 = "NET_30"  # Standard corporate Net 30
+    NET_60 = "NET_60"  # Extended supply chain Net 60
     DISCOUNT_2_10_NET_30 = "2_10_NET_30"  # 2% cash discount if paid in 10 days, otherwise Net 30
 
 
 class CoupledHawkesPointProcess:
     """Coupled (bivariate / mutually exciting) Hawkes point process generator.
-    
+
     In corporate accounting, invoices (Type 1) excite payment events (Type 2) via
     a delayed intensity kernel centered on contractual terms:
-    
+
         lambda_payment(t) = mu_0 + sum_{t_i < t} alpha * kappa(t - t_i; Terms)
-    
+
     where kappa(tau) is a terms-specific probability density with discrete weekly
     Treasury payment batching (e.g. Tuesday / Thursday disbursement runs).
     """
@@ -40,10 +42,10 @@ class CoupledHawkesPointProcess:
         mu_baseline: float = 2.0,
         alpha_excitation: float = 0.35,
         beta_decay: float = 0.50,
-        payment_run_days: Optional[List[int]] = None,
+        payment_run_days: list[int] | None = None,
         early_discount_prob: float = 0.40,
         late_payment_prob: float = 0.18,
-        seed: Optional[int] = 42,
+        seed: int | None = 42,
     ):
         """
         Args:
@@ -68,11 +70,11 @@ class CoupledHawkesPointProcess:
     def evaluate_intensity(
         self,
         t: float,
-        event_history: List[float],
-        cutoff_window: Optional[float] = None,
+        event_history: list[float],
+        cutoff_window: float | None = None,
     ) -> float:
         """Evaluates Hawkes conditional intensity lambda(t) given past invoice timestamps.
-        
+
         Args:
             t: Current time offset in days.
             event_history: Chronological list of historical event timestamps.
@@ -90,13 +92,13 @@ class CoupledHawkesPointProcess:
 
     def sample_payment_delay(
         self,
-        terms: Union[PaymentTerms, str] = PaymentTerms.NET_30,
-        invoice_date: Optional[date] = None,
+        terms: PaymentTerms | str = PaymentTerms.NET_30,
+        invoice_date: date | None = None,
         snap_to_payment_run: bool = True,
-        rng: Optional[np.random.Generator] = None,
-    ) -> Tuple[int, Optional[date]]:
+        rng: np.random.Generator | None = None,
+    ) -> tuple[int, date | None]:
         """Samples realistic invoice-to-payment delay days and computes settlement date.
-        
+
         Returns:
             Tuple of (delay_days, settlement_date). If invoice_date is None, settlement_date is None.
         """
@@ -187,9 +189,9 @@ class CoupledHawkesPointProcess:
         duration_days: int = 90,
         avg_invoices_per_day: float = 3.0,
         max_daily_invoices: int = 150,
-        terms_weights: Optional[Dict[PaymentTerms, float]] = None,
-        rng: Optional[np.random.Generator] = None,
-    ) -> List[Dict[str, Any]]:
+        terms_weights: dict[PaymentTerms, float] | None = None,
+        rng: np.random.Generator | None = None,
+    ) -> list[dict[str, Any]]:
         """Simulates an end-to-end mutually exciting invoice and payment timeline."""
         local_rng = rng or self.rng
         weights = terms_weights or {
@@ -205,8 +207,8 @@ class CoupledHawkesPointProcess:
         terms_probs = np.array(list(weights.values()), dtype=np.float64)
         terms_probs /= terms_probs.sum()
 
-        events: List[Dict[str, Any]] = []
-        invoice_history_days: List[float] = []
+        events: list[dict[str, Any]] = []
+        invoice_history_days: list[float] = []
 
         for day_offset in range(duration_days):
             current_date = start_date + timedelta(days=day_offset)
@@ -232,23 +234,27 @@ class CoupledHawkesPointProcess:
                     rng=local_rng,
                 )
 
-                events.append({
-                    "event_id": inv_id,
-                    "event_type": "INVOICE",
-                    "date": current_date.isoformat(),
-                    "terms": terms_str,
-                    "delay_days": delay_days,
-                    "payment_date": pay_date.isoformat() if pay_date else None,
-                })
+                events.append(
+                    {
+                        "event_id": inv_id,
+                        "event_type": "INVOICE",
+                        "date": current_date.isoformat(),
+                        "terms": terms_str,
+                        "delay_days": delay_days,
+                        "payment_date": pay_date.isoformat() if pay_date else None,
+                    }
+                )
 
                 if pay_date:
-                    events.append({
-                        "event_id": f"PAY_FOR_{inv_id}",
-                        "event_type": "PAYMENT",
-                        "date": pay_date.isoformat(),
-                        "linked_invoice_id": inv_id,
-                        "terms": terms_str,
-                    })
+                    events.append(
+                        {
+                            "event_id": f"PAY_FOR_{inv_id}",
+                            "event_type": "PAYMENT",
+                            "date": pay_date.isoformat(),
+                            "linked_invoice_id": inv_id,
+                            "terms": terms_str,
+                        }
+                    )
 
         # Sort all events chronologically
         events.sort(key=lambda ev: (ev["date"], 0 if ev["event_type"] == "INVOICE" else 1))

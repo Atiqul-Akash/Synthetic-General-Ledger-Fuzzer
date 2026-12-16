@@ -1,21 +1,21 @@
 """Comprehensive test suite for Coupled Hawkes Point Process generator."""
 
-from datetime import date, timedelta
-from decimal import Decimal
+from datetime import date
+
 import numpy as np
 import pytest
 
-from gl_fuzzer.generators.hawkes_process import CoupledHawkesPointProcess, PaymentTerms
-from gl_fuzzer.generators.p2p_cycle import P2PCycleGenerator
-from gl_fuzzer.generators.o2c_cycle import O2CCycleGenerator
 from gl_fuzzer.generators.distributions import BusinessCalendar
+from gl_fuzzer.generators.hawkes_process import CoupledHawkesPointProcess, PaymentTerms
+from gl_fuzzer.generators.o2c_cycle import O2CCycleGenerator
+from gl_fuzzer.generators.p2p_cycle import P2PCycleGenerator
 from gl_fuzzer.models.coa import ChartOfAccounts
 
 
 def test_hawkes_intensity_evaluation():
     """Verify Hawkes conditional intensity evaluates baseline and exponential decay."""
     hawkes = CoupledHawkesPointProcess(mu_baseline=0.10, alpha_excitation=0.50, beta_decay=0.20)
-    
+
     # At t=0 with no history, intensity is baseline
     assert hawkes.evaluate_intensity(0.0, []) == pytest.approx(0.10)
 
@@ -47,15 +47,19 @@ def test_sample_payment_delay_terms_modes():
     assert 12.0 <= avg_net15 <= 18.0
 
     # Due on Receipt: Delays between 0 and 2 days
-    delays_dor = [hawkes.sample_payment_delay(PaymentTerms.DUE_ON_RECEIPT, snap_to_payment_run=False)[0] for _ in range(50)]
+    delays_dor = [
+        hawkes.sample_payment_delay(PaymentTerms.DUE_ON_RECEIPT, snap_to_payment_run=False)[0] for _ in range(50)
+    ]
     assert all(0 <= d <= 2 for d in delays_dor)
 
 
 def test_discount_2_10_net_30_bimodal_distribution():
     """Verify 2/10 Net 30 terms exhibits bimodal distribution with early discount settlements."""
     hawkes = CoupledHawkesPointProcess(early_discount_prob=0.40, seed=123)
-    delays = [hawkes.sample_payment_delay(PaymentTerms.DISCOUNT_2_10_NET_30, snap_to_payment_run=False)[0] for _ in range(200)]
-    
+    delays = [
+        hawkes.sample_payment_delay(PaymentTerms.DISCOUNT_2_10_NET_30, snap_to_payment_run=False)[0] for _ in range(200)
+    ]
+
     # Check that both early payments (<= 10 days) and standard payments (>= 25 days) exist
     early_count = sum(1 for d in delays if d <= 10)
     standard_count = sum(1 for d in delays if d >= 25)
@@ -158,4 +162,3 @@ def test_vendor_customer_master_data_terms_persistence():
     flow1 = p2p.generate_full_p2p_flow(batch_id="B1", fixed_vendor=test_vendor)
     flow2 = p2p.generate_full_p2p_flow(batch_id="B2", fixed_vendor=test_vendor)
     assert len(flow1) == 3 and len(flow2) == 3
-

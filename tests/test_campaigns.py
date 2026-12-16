@@ -1,9 +1,8 @@
 """Tests for Multi-Stage Financial Adversarial Campaigns (APTs)."""
 
 from decimal import Decimal
-import pytest
 
-from gl_fuzzer.campaigns.models import APTCampaignType, APTCampaignPhase
+from gl_fuzzer.campaigns.models import APTCampaignPhase, APTCampaignType
 from gl_fuzzer.campaigns.orchestrator import APTNarrativeOrchestrator
 from gl_fuzzer.verification.invariants import InvariantVerifier
 

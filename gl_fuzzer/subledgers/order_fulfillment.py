@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import datetime
-from decimal import Decimal, ROUND_HALF_UP
-from typing import Dict, List, Optional, Tuple
-import uuid
-from pydantic import BaseModel, Field
+from decimal import ROUND_HALF_UP, Decimal
+
+from pydantic import BaseModel
 
 from gl_fuzzer.models.coa import ChartOfAccounts
 from gl_fuzzer.models.journal import DebitCredit, DocumentType, JournalEntry, LineItem
@@ -39,13 +37,14 @@ class DeliveryWaybill(BaseModel):
 class SalesOrderFulfillmentEngine:
     """Operational O2C fulfillment simulator deriving authentic COGS and inventory decrements."""
 
-    def __init__(self, inventory: Optional[WarehouseInventory] = None, coa: Optional[ChartOfAccounts] = None, rng=None):
+    def __init__(self, inventory: WarehouseInventory | None = None, coa: ChartOfAccounts | None = None, rng=None):
         import numpy as np
+
         self.inventory = inventory or WarehouseInventory.create_default()
         self.coa = coa or ChartOfAccounts.create_default()
         self.rng = rng if rng is not None else np.random.default_rng(42)
-        self.sales_orders: Dict[str, SalesOrder] = {}
-        self.deliveries: Dict[str, List[DeliveryWaybill]] = {}
+        self.sales_orders: dict[str, SalesOrder] = {}
+        self.deliveries: dict[str, list[DeliveryWaybill]] = {}
 
     def create_sales_order(
         self,
@@ -57,7 +56,7 @@ class SalesOrderFulfillmentEngine:
         order_date: str = "2026-04-01",
     ) -> SalesOrder:
         so = SalesOrder(
-            so_number=f"SO_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}",
+            so_number=f"SO_{f'{int(self.rng.integers(0, 0xFFFFFFFF)):08X}'}",
             customer_id=customer_id,
             material_number=material_number,
             ordered_qty=Decimal(str(ordered_qty)),
@@ -74,7 +73,7 @@ class SalesOrderFulfillmentEngine:
         so: SalesOrder,
         shipped_qty: Decimal | int | float,
         shipping_date: str = "2026-04-05",
-    ) -> Tuple[DeliveryWaybill, JournalEntry]:
+    ) -> tuple[DeliveryWaybill, JournalEntry]:
         """Issues goods out of warehouse, decrements stock, and computes COGS at actual moving average cost."""
         shipped_qty_dec = Decimal(str(shipped_qty))
         mvt = self.inventory.issue_goods(
@@ -83,7 +82,7 @@ class SalesOrderFulfillmentEngine:
         )
 
         cogs_amount = mvt.total_valuation
-        doc_num = f"WA_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
+        doc_num = f"WA_{f'{int(self.rng.integers(0, 0xFFFFFFFF)):08X}'}"
 
         waybill = DeliveryWaybill(
             waybill_number=doc_num,
@@ -150,7 +149,7 @@ class SalesOrderFulfillmentEngine:
         """Posts customer billing invoice (RV) matching delivery quantity."""
         billed_qty = min(delivery.shipped_qty, so.ordered_qty)
         gross_sales = (billed_qty * so.unit_price).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-        doc_num = f"RV_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
+        doc_num = f"RV_{f'{int(self.rng.integers(0, 0xFFFFFFFF)):08X}'}"
 
         lines = [
             LineItem(
@@ -203,7 +202,7 @@ class SalesOrderFulfillmentEngine:
     ) -> JournalEntry:
         """Posts customer remittance payment (DZ), referencing and clearing the billing invoice."""
         payment_amount = billing_doc.total_debits
-        doc_num = f"DZ_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
+        doc_num = f"DZ_{f'{int(self.rng.integers(0, 0xFFFFFFFF)):08X}'}"
         customer_id = billing_doc.lines[0].customer_id if billing_doc.lines else None
 
         lines = [

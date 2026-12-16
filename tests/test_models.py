@@ -7,7 +7,6 @@ Covers:
 """
 
 from decimal import Decimal
-import pytest
 
 from gl_fuzzer.models.coa import (
     Account,
@@ -18,7 +17,6 @@ from gl_fuzzer.models.coa import (
 from gl_fuzzer.models.journal import (
     Batch,
     DebitCredit,
-    DocumentType,
     JournalEntry,
     LineItem,
 )
@@ -28,10 +26,10 @@ from gl_fuzzer.models.manifest import (
     GroundTruthManifest,
 )
 
-
 # ==========================================
 # 1. Chart of Accounts Models Tests
 # ==========================================
+
 
 def test_account_creation_and_attributes():
     acc = Account(
@@ -99,6 +97,7 @@ def test_coa_add_account():
 # ==========================================
 # 2. Journal & LineItem Models Tests
 # ==========================================
+
 
 def test_line_item_quantization():
     line = LineItem(
@@ -288,6 +287,7 @@ def test_batch_totals_and_properties():
 # ==========================================
 # 3. Manifest Models Tests
 # ==========================================
+
 
 def test_anomaly_record_model():
     record = AnomalyRecord(

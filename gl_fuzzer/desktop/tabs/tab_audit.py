@@ -1,6 +1,7 @@
 """Desktop GUI AuditTabMixin."""
 
 from __future__ import annotations
+
 """Enterprise General Ledger Fuzzer - Native Desktop GUI (Tkinter/ttk).
 
 Provides a modern, zero-confusion desktop interface for synthesizing GL batches,
@@ -9,22 +10,10 @@ running SOX-404 forensic audit tests, and exporting ERP-ready datasets.
 """
 
 
-from decimal import Decimal
-import json
-import os
-from pathlib import Path
-import random
-import subprocess
-import sys
 import threading
 import tkinter as tk
-from tkinter import ttk, messagebox, filedialog
-from typing import Any, Dict, List, Optional
-
-from gl_fuzzer.paths import get_app_data_dir
-from gl_fuzzer.web_gui import GLAppState
-
-
+from tkinter import messagebox, ttk
+from typing import Any
 
 
 class AuditTabMixin:
@@ -54,13 +43,23 @@ class AuditTabMixin:
         self.audit_scroll_frame.pack(fill=tk.BOTH, expand=True)
 
         # Create 5 Cards for each test
-        self.card_benford = self._create_audit_test_card(self.audit_scroll_frame, "SOX-404-DATA: Benford's Law First-Digit Screening")
-        self.card_doa = self._create_audit_test_card(self.audit_scroll_frame, "SOX-404-P2P: Split Approval DOA Threshold Bypass ($9,500 - $9,999)")
-        self.card_offhours = self._create_audit_test_card(self.audit_scroll_frame, "SOX-404-AUTH: Off-Hours, Weekend & Deactivated User Postings")
-        self.card_pairings = self._create_audit_test_card(self.audit_scroll_frame, "SOX-404-COA: Anomalous & Prohibited Account Pairings")
-        self.card_ic = self._create_audit_test_card(self.audit_scroll_frame, "SOX-404-INTERCO: Circular Round-Tripping (A -> B -> C -> A)")
+        self.card_benford = self._create_audit_test_card(
+            self.audit_scroll_frame, "SOX-404-DATA: Benford's Law First-Digit Screening"
+        )
+        self.card_doa = self._create_audit_test_card(
+            self.audit_scroll_frame, "SOX-404-P2P: Split Approval DOA Threshold Bypass ($9,500 - $9,999)"
+        )
+        self.card_offhours = self._create_audit_test_card(
+            self.audit_scroll_frame, "SOX-404-AUTH: Off-Hours, Weekend & Deactivated User Postings"
+        )
+        self.card_pairings = self._create_audit_test_card(
+            self.audit_scroll_frame, "SOX-404-COA: Anomalous & Prohibited Account Pairings"
+        )
+        self.card_ic = self._create_audit_test_card(
+            self.audit_scroll_frame, "SOX-404-INTERCO: Circular Round-Tripping (A -> B -> C -> A)"
+        )
 
-    def _create_audit_test_card(self, parent, test_name: str) -> Dict[str, Any]:
+    def _create_audit_test_card(self, parent, test_name: str) -> dict[str, Any]:
         frame = tk.Frame(parent, bg="#ffffff", relief="solid", bd=1, padx=10, pady=8)
         frame.pack(fill=tk.X, pady=4)
 
@@ -71,11 +70,21 @@ class AuditTabMixin:
         title_lbl.pack(side=tk.LEFT)
 
         badge_var = tk.StringVar(value="NOT RUN")
-        badge_lbl = tk.Label(header_row, textvariable=badge_var, font=("Segoe UI", 9, "bold"), bg="#f1f5f9", fg="#64748b", padx=8, pady=2)
+        badge_lbl = tk.Label(
+            header_row, textvariable=badge_var, font=("Segoe UI", 9, "bold"), bg="#f1f5f9", fg="#64748b", padx=8, pady=2
+        )
         badge_lbl.pack(side=tk.RIGHT)
 
         desc_var = tk.StringVar(value="Click 'Run SOX-404 Forensic Audit Screening' above to execute test.")
-        desc_lbl = tk.Label(frame, textvariable=desc_var, font=("Segoe UI", 9), bg="#ffffff", fg="#475569", wraplength=950, justify=tk.LEFT)
+        desc_lbl = tk.Label(
+            frame,
+            textvariable=desc_var,
+            font=("Segoe UI", 9),
+            bg="#ffffff",
+            fg="#475569",
+            wraplength=950,
+            justify=tk.LEFT,
+        )
         desc_lbl.pack(anchor=tk.W, pady=(4, 0))
 
         return {
@@ -104,7 +113,7 @@ class AuditTabMixin:
             err_msg = str(e)
             self.root.after(0, lambda: self._on_audit_error(err_msg))
 
-    def _on_audit_completed(self, results: Dict[str, Any]):
+    def _on_audit_completed(self, results: dict[str, Any]):
         self.btn_run_audit.config(state=tk.NORMAL)
         self.lbl_audit_status.config(text="Audit screening finished successfully.")
 

@@ -3,17 +3,16 @@
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
-import numpy as np
-import pytest
 
+import numpy as np
+
+from gl_fuzzer.anomalies.pipeline import AnomalyPipeline
+from gl_fuzzer.cli import _load_entries_from_file
+from gl_fuzzer.exporters.csv_exporter import CSVGLExporter
+from gl_fuzzer.generators.distributions import BusinessCalendar
 from gl_fuzzer.models.coa import ChartOfAccounts
 from gl_fuzzer.models.journal import Batch, DebitCredit, DocumentType, JournalEntry, LineItem
-from gl_fuzzer.generators.distributions import BusinessCalendar
-from gl_fuzzer.generators.base_engine import BaseSynthesisEngine
-from gl_fuzzer.anomalies.pipeline import AnomalyPipeline
 from gl_fuzzer.verification.audit_metrics import ForensicAuditEvaluator
-from gl_fuzzer.exporters.csv_exporter import CSVGLExporter
-from gl_fuzzer.cli import _load_entries_from_file
 
 
 def test_calendar_month_end_always_business_day():
@@ -359,6 +358,7 @@ def test_doa_mixed_timezone_sorting():
 def test_exchange_rate_provider_compact_sap_dates():
     """Verify that get_rate_to_usd resolves compact 8-digit SAP BUDAT dates."""
     from gl_fuzzer.models.currency import Currency, ExchangeRateProvider
+
     fx = ExchangeRateProvider(seed=42, year=2026)
 
     rate_iso = fx.get_rate_to_usd(Currency.EUR, "2026-05-18")
@@ -371,6 +371,7 @@ def test_exchange_rate_provider_compact_sap_dates():
 def test_o2c_single_customer_invoice_generation():
     """Verify that O2CCycleGenerator can generate single balanced customer invoices."""
     from gl_fuzzer.generators.o2c_cycle import O2CCycleGenerator
+
     coa = ChartOfAccounts.create_default()
     cal = BusinessCalendar(rng=np.random.default_rng(42))
     gen = O2CCycleGenerator(coa=coa, calendar=cal, rng=np.random.default_rng(42))
@@ -389,19 +390,36 @@ def test_o2c_single_customer_invoice_generation():
 def test_batch_multi_currency_properties():
     """Verify that Batch accurately computes multi-currency aggregates."""
     l1 = LineItem(
-        line_id="L1", entry_id="E1", line_number=1, account_code="10100",
-        debit_credit=DebitCredit.DEBIT, amount=Decimal("100.00"),
-        amount_local=Decimal("110.00"), amount_group=Decimal("110.00"),
+        line_id="L1",
+        entry_id="E1",
+        line_number=1,
+        account_code="10100",
+        debit_credit=DebitCredit.DEBIT,
+        amount=Decimal("100.00"),
+        amount_local=Decimal("110.00"),
+        amount_group=Decimal("110.00"),
     )
     l2 = LineItem(
-        line_id="L2", entry_id="E1", line_number=2, account_code="40000",
-        debit_credit=DebitCredit.CREDIT, amount=Decimal("100.00"),
-        amount_local=Decimal("110.00"), amount_group=Decimal("110.00"),
+        line_id="L2",
+        entry_id="E1",
+        line_number=2,
+        account_code="40000",
+        debit_credit=DebitCredit.CREDIT,
+        amount=Decimal("100.00"),
+        amount_local=Decimal("110.00"),
+        amount_group=Decimal("110.00"),
     )
     entry = JournalEntry(
-        entry_id="E1", batch_id="B1", company_code="1000", fiscal_year=2026, fiscal_period=9,
-        document_number="1001", posting_date="2026-09-06", document_date="2026-09-06",
-        created_at="2026-09-06T10:00:00Z", lines=[l1, l2],
+        entry_id="E1",
+        batch_id="B1",
+        company_code="1000",
+        fiscal_year=2026,
+        fiscal_period=9,
+        document_number="1001",
+        posting_date="2026-09-06",
+        document_date="2026-09-06",
+        created_at="2026-09-06T10:00:00Z",
+        lines=[l1, l2],
     )
     batch = Batch(batch_id="B1", created_at="2026-09-06T10:00:00Z", entries=[entry])
 
@@ -416,6 +434,7 @@ def test_batch_multi_currency_properties():
 def test_streaming_parquet_close_empty(tmp_path: Path):
     """Verify that StreamingParquetExporter closes cleanly without errors when 0 entries are appended."""
     from gl_fuzzer.exporters.streaming_parquet import StreamingParquetExporter
+
     p_path = tmp_path / "empty_stream.parquet"
     with StreamingParquetExporter(p_path) as exporter:
         pass  # No entries appended
@@ -427,6 +446,7 @@ def test_streaming_parquet_close_empty(tmp_path: Path):
 def test_sap_bseg_exporter_none_guards(tmp_path: Path):
     """Verify that SAPBSEGExporter handles None fields gracefully without raising TypeError."""
     from gl_fuzzer.exporters.sap_bseg_exporter import SAPBSEGExporter
+
     entry = JournalEntry(
         entry_id="E_NONE",
         batch_id="B1",
@@ -442,19 +462,29 @@ def test_sap_bseg_exporter_none_guards(tmp_path: Path):
         header_text="",
         lines=[
             LineItem(
-                line_id="L1", entry_id="E_NONE", line_number=1, account_code="10100",
-                debit_credit=DebitCredit.DEBIT, amount=Decimal("50.00"), line_text="",
+                line_id="L1",
+                entry_id="E_NONE",
+                line_number=1,
+                account_code="10100",
+                debit_credit=DebitCredit.DEBIT,
+                amount=Decimal("50.00"),
+                line_text="",
             ),
             LineItem(
-                line_id="L2", entry_id="E_NONE", line_number=2, account_code="40000",
-                debit_credit=DebitCredit.CREDIT, amount=Decimal("50.00"), line_text="",
+                line_id="L2",
+                entry_id="E_NONE",
+                line_number=2,
+                account_code="40000",
+                debit_credit=DebitCredit.CREDIT,
+                amount=Decimal("50.00"),
+                line_text="",
             ),
         ],
     )
-    object.__setattr__(entry, 'created_by', None)
-    object.__setattr__(entry, 'reference', None)
-    object.__setattr__(entry, 'header_text', None)
-    object.__setattr__(entry.lines[0], 'line_text', None)
+    object.__setattr__(entry, "created_by", None)
+    object.__setattr__(entry, "reference", None)
+    object.__setattr__(entry, "header_text", None)
+    object.__setattr__(entry.lines[0], "line_text", None)
 
     out_dir = tmp_path / "sap_none"
     results = SAPBSEGExporter.export([entry], out_dir)
@@ -467,6 +497,7 @@ def test_sap_bseg_exporter_none_guards(tmp_path: Path):
 def test_benford_synthesize_amount_never_exceeds_digit():
     """Verify that synthesize_amount_with_first_digit never overflows into the next leading digit."""
     from gl_fuzzer.generators.distributions import BenfordDistribution
+
     rng = np.random.default_rng(12345)
     for digit in range(1, 10):
         for mag in range(2, 6):
@@ -480,7 +511,8 @@ def test_benford_synthesize_amount_never_exceeds_digit():
 
 def test_subledger_three_way_match_overinvoicing_does_not_overclear():
     """Verify that over-invoiced quantities cap GR/IR clearing to received_qty, preserving balance and bridge."""
-    from gl_fuzzer.subledgers.three_way_match import ThreeWayMatchingEngine, MatchResult
+    from gl_fuzzer.subledgers.three_way_match import MatchResult, ThreeWayMatchingEngine
+
     twm = ThreeWayMatchingEngine()
     po = twm.create_purchase_order(
         vendor_id="VEND_01",
@@ -507,7 +539,8 @@ def test_subledger_three_way_match_overinvoicing_does_not_overclear():
 
 def test_subledger_order_fulfillment_overdelivery_capped_billing():
     """Verify that billing quantity is capped to ordered_qty if delivery attempts over-shipping."""
-    from gl_fuzzer.subledgers.order_fulfillment import SalesOrderFulfillmentEngine, DeliveryWaybill
+    from gl_fuzzer.subledgers.order_fulfillment import DeliveryWaybill, SalesOrderFulfillmentEngine
+
     sfe = SalesOrderFulfillmentEngine()
     so = sfe.create_sales_order(
         customer_id="CUST_01",
@@ -532,17 +565,39 @@ def test_subledger_order_fulfillment_overdelivery_capped_billing():
 def test_mock_erp_mixed_currency_rejection():
     """Verify that MockERPConnector rejects entries with mismatched line-item currencies."""
     from gl_fuzzer.connectors.mock_erp import MockERPConnector
+
     connector = MockERPConnector()
     connector.connect()
 
-    l1 = LineItem(line_id="L1", entry_id="E1", line_number=1, account_code="10100",
-                  debit_credit=DebitCredit.DEBIT, amount=Decimal("100.00"), currency="USD")
-    l2 = LineItem(line_id="L2", entry_id="E1", line_number=2, account_code="20000",
-                  debit_credit=DebitCredit.CREDIT, amount=Decimal("100.00"), currency="EUR")
+    l1 = LineItem(
+        line_id="L1",
+        entry_id="E1",
+        line_number=1,
+        account_code="10100",
+        debit_credit=DebitCredit.DEBIT,
+        amount=Decimal("100.00"),
+        currency="USD",
+    )
+    l2 = LineItem(
+        line_id="L2",
+        entry_id="E1",
+        line_number=2,
+        account_code="20000",
+        debit_credit=DebitCredit.CREDIT,
+        amount=Decimal("100.00"),
+        currency="EUR",
+    )
     entry = JournalEntry(
-        entry_id="E1", batch_id="B1", company_code="1000", fiscal_year=2026, fiscal_period=1,
-        document_number="100001", posting_date="2026-01-15", document_date="2026-01-15",
-        created_at="2026-01-15T10:00:00Z", lines=[l1, l2],
+        entry_id="E1",
+        batch_id="B1",
+        company_code="1000",
+        fiscal_year=2026,
+        fiscal_period=1,
+        document_number="100001",
+        posting_date="2026-01-15",
+        document_date="2026-01-15",
+        created_at="2026-01-15T10:00:00Z",
+        lines=[l1, l2],
     )
     res = connector.post_journal_entry(entry)
     assert res.success is False
@@ -552,17 +607,41 @@ def test_mock_erp_mixed_currency_rejection():
 def test_mock_erp_multi_open_item_clearing():
     """Verify that MockERPConnector iterates and clears multiple open items on a single payment."""
     from gl_fuzzer.connectors.mock_erp import MockERPConnector
+
     connector = MockERPConnector()
     connector.connect()
 
     def _post_kr(doc_num, amt):
-        l1 = LineItem(line_id=f"{doc_num}_1", entry_id=doc_num, line_number=1, account_code="14000",
-                      debit_credit=DebitCredit.DEBIT, amount=amt)
-        l2 = LineItem(line_id=f"{doc_num}_2", entry_id=doc_num, line_number=2, account_code="20000",
-                      debit_credit=DebitCredit.CREDIT, amount=amt, vendor_id="VEND_MULTI")
-        e = JournalEntry(entry_id=doc_num, batch_id="B1", company_code="1000", fiscal_year=2026, fiscal_period=1,
-                         document_type=DocumentType.KR, document_number=doc_num, posting_date="2026-01-15",
-                         document_date="2026-01-15", created_at="2026-01-15T10:00:00Z", lines=[l1, l2])
+        l1 = LineItem(
+            line_id=f"{doc_num}_1",
+            entry_id=doc_num,
+            line_number=1,
+            account_code="14000",
+            debit_credit=DebitCredit.DEBIT,
+            amount=amt,
+        )
+        l2 = LineItem(
+            line_id=f"{doc_num}_2",
+            entry_id=doc_num,
+            line_number=2,
+            account_code="20000",
+            debit_credit=DebitCredit.CREDIT,
+            amount=amt,
+            vendor_id="VEND_MULTI",
+        )
+        e = JournalEntry(
+            entry_id=doc_num,
+            batch_id="B1",
+            company_code="1000",
+            fiscal_year=2026,
+            fiscal_period=1,
+            document_type=DocumentType.KR,
+            document_number=doc_num,
+            posting_date="2026-01-15",
+            document_date="2026-01-15",
+            created_at="2026-01-15T10:00:00Z",
+            lines=[l1, l2],
+        )
         return connector.post_journal_entry(e)
 
     _post_kr("KR_01", Decimal("300.00"))
@@ -572,13 +651,36 @@ def test_mock_erp_multi_open_item_clearing():
     assert len(open_items) == 2
 
     # Single payment of $700.00
-    l_kz1 = LineItem(line_id="KZ_1", entry_id="KZ_DOC", line_number=1, account_code="20000",
-                     debit_credit=DebitCredit.DEBIT, amount=Decimal("700.00"), vendor_id="VEND_MULTI")
-    l_kz2 = LineItem(line_id="KZ_2", entry_id="KZ_DOC", line_number=2, account_code="10100",
-                     debit_credit=DebitCredit.CREDIT, amount=Decimal("700.00"))
-    kz = JournalEntry(entry_id="KZ_DOC", batch_id="B1", company_code="1000", fiscal_year=2026, fiscal_period=1,
-                      document_type=DocumentType.KZ, document_number="KZ_DOC", posting_date="2026-01-20",
-                      document_date="2026-01-20", created_at="2026-01-20T10:00:00Z", lines=[l_kz1, l_kz2])
+    l_kz1 = LineItem(
+        line_id="KZ_1",
+        entry_id="KZ_DOC",
+        line_number=1,
+        account_code="20000",
+        debit_credit=DebitCredit.DEBIT,
+        amount=Decimal("700.00"),
+        vendor_id="VEND_MULTI",
+    )
+    l_kz2 = LineItem(
+        line_id="KZ_2",
+        entry_id="KZ_DOC",
+        line_number=2,
+        account_code="10100",
+        debit_credit=DebitCredit.CREDIT,
+        amount=Decimal("700.00"),
+    )
+    kz = JournalEntry(
+        entry_id="KZ_DOC",
+        batch_id="B1",
+        company_code="1000",
+        fiscal_year=2026,
+        fiscal_period=1,
+        document_type=DocumentType.KZ,
+        document_number="KZ_DOC",
+        posting_date="2026-01-20",
+        document_date="2026-01-20",
+        created_at="2026-01-20T10:00:00Z",
+        lines=[l_kz1, l_kz2],
+    )
     res = connector.post_journal_entry(kz)
     assert res.success is True
 
@@ -591,6 +693,7 @@ def test_mdm_tamper_vendor_bank_model_copy():
     """Verify that BankRoutingTamperingMutator does not mutate original VendorMaster object in place."""
     from gl_fuzzer.mdm.models import VendorMaster
     from gl_fuzzer.mdm.mutators import BankRoutingTamperingMutator
+
     orig_vendor = VendorMaster(
         vendor_id="VEND_IMMUTABLE",
         name="Immutable Tech Ltd",
@@ -607,15 +710,19 @@ def test_mdm_tamper_vendor_bank_model_copy():
 def test_remediation_strict_sql_balance():
     """Verify that RemediationAdvisor enforces strict zero-sum SQL balance equality."""
     from gl_fuzzer.remediation.engine import RemediationAdvisor
-    patch = RemediationAdvisor.advise_for_finding({"finding_type": "IMBALANCE", "description": "Debits do not match credits"})
+
+    patch = RemediationAdvisor.advise_for_finding(
+        {"finding_type": "IMBALANCE", "description": "Debits do not match credits"}
+    )
     assert "CHECK (total_debits = total_credits)" in patch.code_or_rule
     assert "0.0001" not in patch.code_or_rule
 
 
 def test_pdf_invoice_courier_fonts(tmp_path: Path):
     """Verify that FinancialPDFGenerator outputs Courier monospace fonts for exact column alignment."""
-    from gl_fuzzer.documents.models import SyntheticInvoiceData, DocumentItemLine
+    from gl_fuzzer.documents.models import DocumentItemLine, SyntheticInvoiceData
     from gl_fuzzer.documents.pdf_generator import FinancialPDFGenerator
+
     gen = FinancialPDFGenerator()
     inv_data = SyntheticInvoiceData(
         invoice_number="INV-FONT-TEST",
@@ -627,8 +734,15 @@ def test_pdf_invoice_courier_fonts(tmp_path: Path):
         customer_name="Client Corp",
         subtotal=Decimal("100.00"),
         total_amount=Decimal("100.00"),
-        items=[DocumentItemLine(item_no=1, description="Part A", quantity=Decimal("1"),
-                                unit_price=Decimal("100.00"), total_price=Decimal("100.00"))]
+        items=[
+            DocumentItemLine(
+                item_no=1,
+                description="Part A",
+                quantity=Decimal("1"),
+                unit_price=Decimal("100.00"),
+                total_price=Decimal("100.00"),
+            )
+        ],
     )
     out_pdf = tmp_path / "font_test.pdf"
     gen.generate_invoice_pdf(inv_data, out_pdf)
@@ -676,7 +790,8 @@ def test_currency_consistency_in_is_balanced():
 
 def test_tax_engine_multi_currency_triad():
     """Verify that TaxLocalizationEngine preserves foreign currency and exchange rates."""
-    from gl_fuzzer.tax.engine import TaxLocalizationEngine, TaxJurisdiction
+    from gl_fuzzer.tax.engine import TaxJurisdiction, TaxLocalizationEngine
+
     tax_eng = TaxLocalizationEngine()
     entry = JournalEntry(
         entry_id="DOC_TAX_FX",
@@ -735,5 +850,3 @@ def test_empty_batch_anomaly_pipeline():
     records = pipeline.inject_anomalies(empty_batch)
     assert records == []
     assert len(empty_batch.entries) == 0
-
-

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal
 from enum import Enum
-from typing import List, Optional
+
 from pydantic import BaseModel, Field
 
 from gl_fuzzer.models.journal import LineItem
@@ -28,7 +28,7 @@ class TaxJurisdiction(str, Enum):
     GLOBAL = "GLOBAL"
 
     @classmethod
-    def from_code(cls, value: str) -> "TaxJurisdiction":
+    def from_code(cls, value: str) -> TaxJurisdiction:
         """Resolves a jurisdiction code or common alias (e.g. 'IN' -> IN_GST) safely."""
         norm = str(value or "").strip().upper()
         aliases = {
@@ -62,6 +62,7 @@ class TaxExemptionReason(str, Enum):
 
 class TaxCode(BaseModel):
     """Represents a tax code definition (SAP MWSKZ)."""
+
     code: str = Field(..., description="Tax code symbol (e.g. 'V1', 'A1', 'RC')")
     rate: Decimal = Field(..., description="Tax rate fraction (e.g. 0.19 for 19%)")
     name: str = Field(..., description="Description of tax code")
@@ -73,17 +74,19 @@ class TaxCode(BaseModel):
 
 class TaxCalculationResult(BaseModel):
     """Result of tax calculation on an invoice base amount."""
+
     base_amount: Decimal
     tax_code: TaxCode
     tax_amount: Decimal
     total_with_tax: Decimal
     jurisdiction: TaxJurisdiction
     is_reverse_charge: bool = False
-    tax_line_items: List[LineItem] = Field(default_factory=list)
+    tax_line_items: list[LineItem] = Field(default_factory=list)
 
 
 class TaxReturnSummary(BaseModel):
     """Periodic tax reconciliation return (VAT Form 200 / US State Sales Tax Return)."""
+
     jurisdiction: TaxJurisdiction
     period: str
     taxable_sales: Decimal = Decimal("0.00")

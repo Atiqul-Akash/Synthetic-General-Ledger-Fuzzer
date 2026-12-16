@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import hashlib
 from pathlib import Path
-from typing import List, Optional, Tuple
+
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from gl_fuzzer.models.journal import JournalEntry
-from gl_fuzzer.exporters.parquet_exporter import ParquetGLExporter
 from gl_fuzzer.exporters.acdoca_exporter import SAPACDOCAExporter
+from gl_fuzzer.exporters.parquet_exporter import ParquetGLExporter
+from gl_fuzzer.models.journal import JournalEntry
 
 
 class StreamingParquetExporter:
@@ -19,7 +19,7 @@ class StreamingParquetExporter:
     def __init__(
         self,
         output_path: str | Path,
-        schema: Optional[pa.Schema] = None,
+        schema: pa.Schema | None = None,
         is_acdoca: bool = False,
         compression: str = "snappy",
     ):
@@ -33,11 +33,11 @@ class StreamingParquetExporter:
         else:
             self.schema = SAPACDOCAExporter.ACDOCA_SCHEMA if is_acdoca else ParquetGLExporter.GL_SCHEMA
 
-        self.writer: Optional[pq.ParquetWriter] = None
+        self.writer: pq.ParquetWriter | None = None
         self.total_entries_written = 0
         self.total_lines_written = 0
 
-    def append_entries(self, entries: List[JournalEntry]) -> None:
+    def append_entries(self, entries: list[JournalEntry]) -> None:
         """Flattens a chunk of journal entries and writes an atomic row-group to disk."""
         if not entries:
             return
@@ -60,7 +60,7 @@ class StreamingParquetExporter:
         self.total_entries_written += len(entries)
         self.total_lines_written += len(rows)
 
-    def close(self) -> Tuple[Path, str]:
+    def close(self) -> tuple[Path, str]:
         """Closes the Parquet writer and returns (path, sha256_hash)."""
         if self.writer is not None:
             self.writer.close()

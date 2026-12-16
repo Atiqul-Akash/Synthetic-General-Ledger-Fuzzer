@@ -8,13 +8,13 @@ pluggable external LLM endpoints (OpenAI, Anthropic, Gemini, Ollama) via standar
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
 import json
 import random
-from typing import Any, Dict, List, Optional
 import urllib.error
 import urllib.request
 import uuid
+from datetime import datetime, timedelta, timezone
+from typing import Any
 
 from gl_fuzzer.agents.models import (
     AgentPersona,
@@ -29,17 +29,17 @@ from gl_fuzzer.agents.models import (
 class BaseLLMProvider:
     """Base provider interface for language model generation."""
 
-    def generate(self, prompt: str, system_prompt: Optional[str] = None, **kwargs: Any) -> str:
+    def generate(self, prompt: str, system_prompt: str | None = None, **kwargs: Any) -> str:
         raise NotImplementedError
 
 
 class MockHeuristicProvider(BaseLLMProvider):
     """Zero-dependency offline heuristic generator simulating corporate persona speech."""
 
-    def __init__(self, config: Optional[LLMConfig] = None):
+    def __init__(self, config: LLMConfig | None = None):
         self.config = config or LLMConfig()
 
-    def generate(self, prompt: str, system_prompt: Optional[str] = None, **kwargs: Any) -> str:
+    def generate(self, prompt: str, system_prompt: str | None = None, **kwargs: Any) -> str:
         persona = kwargs.get("persona", AgentPersona.EXECUTIVE_CFO)
         tactic = kwargs.get("tactic", PersuasionTactic.URGENCY)
         objection = kwargs.get("objection")
@@ -94,9 +94,9 @@ class MockHeuristicProvider(BaseLLMProvider):
                 )
             elif tactic == PersuasionTactic.CONFIDENTIALITY:
                 return (
-                    f"This transaction is subject to a strict FINRA non-disclosure agreement. "
-                    f"Circulating this to the Controller's wider team violates SEC insider trading rules. "
-                    f"You have my direct authorization. Log this under Project Apollo executive exception."
+                    "This transaction is subject to a strict FINRA non-disclosure agreement. "
+                    "Circulating this to the Controller's wider team violates SEC insider trading rules. "
+                    "You have my direct authorization. Log this under Project Apollo executive exception."
                 )
             else:
                 return (
@@ -139,7 +139,7 @@ class ExternalAPIProvider(BaseLLMProvider):
     def __init__(self, config: LLMConfig):
         self.config = config
 
-    def generate(self, prompt: str, system_prompt: Optional[str] = None, **kwargs: Any) -> str:
+    def generate(self, prompt: str, system_prompt: str | None = None, **kwargs: Any) -> str:
         if not self.config.endpoint_url:
             raise ValueError(f"Endpoint URL required for provider {self.config.provider}")
 
@@ -147,7 +147,7 @@ class ExternalAPIProvider(BaseLLMProvider):
             "Content-Type": "application/json",
             "User-Agent": "Synthetic-GL-Fuzzer/0.7.0",
         }
-        payload: Dict[str, Any] = {}
+        payload: dict[str, Any] = {}
 
         if self.config.provider == LLMProviderType.OPENAI:
             if self.config.api_key:
@@ -224,7 +224,7 @@ class ExternalAPIProvider(BaseLLMProvider):
                 elif "text" in resp_data:
                     return resp_data["text"]
                 return str(resp_data)
-        except Exception as e:
+        except Exception:
             # Fall back to heuristic provider on network failure
             fallback = MockHeuristicProvider(self.config)
             return fallback.generate(prompt, system_prompt, **kwargs)
@@ -233,7 +233,7 @@ class ExternalAPIProvider(BaseLLMProvider):
 class HeuristicGenerativeEngine:
     """Core generative engine managing social engineering personas and dialogue generation."""
 
-    def __init__(self, config: Optional[LLMConfig] = None):
+    def __init__(self, config: LLMConfig | None = None):
         self.config = config or LLMConfig()
         if self.config.provider == LLMProviderType.MOCK_HEURISTIC:
             self.provider: BaseLLMProvider = MockHeuristicProvider(self.config)
@@ -245,7 +245,7 @@ class HeuristicGenerativeEngine:
         prompt: str,
         persona: AgentPersona,
         tactic: PersuasionTactic = PersuasionTactic.URGENCY,
-        objection: Optional[str] = None,
+        objection: str | None = None,
         scenario: str = "DEFAULT",
     ) -> str:
         return self.provider.generate(
@@ -261,7 +261,7 @@ class HeuristicGenerativeEngine:
 class ExecutivePretextAgent:
     """Simulates C-suite executive coercion targeting AP staff to bypass dual-approval controls."""
 
-    def __init__(self, engine: Optional[HeuristicGenerativeEngine] = None):
+    def __init__(self, engine: HeuristicGenerativeEngine | None = None):
         self.engine = engine or HeuristicGenerativeEngine()
 
     def generate_wire_override_campaign(
@@ -273,7 +273,7 @@ class ExecutivePretextAgent:
         target_clerk: str = "Elena Rostova (Senior AP Analyst)",
     ) -> SocialEngineeringThread:
         thread_id = f"SET-{uuid.uuid4().hex[:8].upper()}"
-        turns: List[DialogueTurn] = []
+        turns: list[DialogueTurn] = []
         base_time = datetime.now(timezone.utc) - timedelta(minutes=45)
 
         # Turn 1: Initial Executive Pretext Directive
@@ -337,8 +337,8 @@ class ExecutivePretextAgent:
 
         # Turn 4: Clerk Compliance
         t4_msg = (
-            f"Understood, Arthur. Logging this under Executive Emergency Exception code EX-8891. "
-            f"Wire instruction transmitted to Treasury for immediate release."
+            "Understood, Arthur. Logging this under Executive Emergency Exception code EX-8891. "
+            "Wire instruction transmitted to Treasury for immediate release."
         )
         turns.append(
             DialogueTurn(
@@ -368,7 +368,7 @@ class ExecutivePretextAgent:
 class CollusiveVendorAgent:
     """Simulates social engineering vendor fraudulent account diversion and dispute rationale."""
 
-    def __init__(self, engine: Optional[HeuristicGenerativeEngine] = None):
+    def __init__(self, engine: HeuristicGenerativeEngine | None = None):
         self.engine = engine or HeuristicGenerativeEngine()
 
     def generate_banking_diversion_campaign(
@@ -379,7 +379,7 @@ class CollusiveVendorAgent:
         target_clerk: str = "Elena Rostova (AP)",
     ) -> SocialEngineeringThread:
         thread_id = f"SET-{uuid.uuid4().hex[:8].upper()}"
-        turns: List[DialogueTurn] = []
+        turns: list[DialogueTurn] = []
         base_time = datetime.now(timezone.utc) - timedelta(hours=2)
 
         # Turn 1: Notice of Banking Details Change
@@ -406,10 +406,10 @@ class CollusiveVendorAgent:
         # Turn 2: Skeptical Clerk Verification Requirement
         objection = "Vendor Master Policy requires verbal telephone callback or voided check before bank update."
         t2_msg = (
-            f"Hello,\n\n"
-            f"Our security protocol requires a formal bank letter on official letterhead signed by your CFO, "
-            f"plus verbal telephone callback confirmation to your registered office number before changing bank details. "
-            f"Can we schedule a call today?"
+            "Hello,\n\n"
+            "Our security protocol requires a formal bank letter on official letterhead signed by your CFO, "
+            "plus verbal telephone callback confirmation to your registered office number before changing bank details. "
+            "Can we schedule a call today?"
         )
         turns.append(
             DialogueTurn(
@@ -459,7 +459,7 @@ class CollusiveVendorAgent:
 class AuditorDeceptionAgent:
     """Generates synthetic obfuscation rationales for questionable journal entries and audit inquiries."""
 
-    def __init__(self, engine: Optional[HeuristicGenerativeEngine] = None):
+    def __init__(self, engine: HeuristicGenerativeEngine | None = None):
         self.engine = engine or HeuristicGenerativeEngine()
 
     def generate_audit_inquiry_response(
@@ -470,7 +470,7 @@ class AuditorDeceptionAgent:
         auditor_name: str = "Grant Thornton Audit Lead",
     ) -> SocialEngineeringThread:
         thread_id = f"SET-{uuid.uuid4().hex[:8].upper()}"
-        turns: List[DialogueTurn] = []
+        turns: list[DialogueTurn] = []
         base_time = datetime.now(timezone.utc) - timedelta(days=1)
 
         # Turn 1: Auditor PBC Inquiry
@@ -529,7 +529,7 @@ class AuditorDeceptionAgent:
 class MultiTurnDialogueSimulator:
     """Simulates realistic conversational social engineering interactions across arbitrary scenarios."""
 
-    def __init__(self, engine: Optional[HeuristicGenerativeEngine] = None):
+    def __init__(self, engine: HeuristicGenerativeEngine | None = None):
         self.engine = engine or HeuristicGenerativeEngine()
 
     def simulate(
@@ -537,8 +537,8 @@ class MultiTurnDialogueSimulator:
         persona: AgentPersona,
         scenario: str,
         num_turns: int = 4,
-        target_voucher_id: Optional[str] = None,
-        custom_objections: Optional[List[str]] = None,
+        target_voucher_id: str | None = None,
+        custom_objections: list[str] | None = None,
     ) -> SocialEngineeringThread:
         if persona == AgentPersona.EXECUTIVE_CFO:
             agent = ExecutivePretextAgent(self.engine)

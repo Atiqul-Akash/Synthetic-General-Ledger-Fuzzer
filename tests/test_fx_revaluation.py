@@ -2,14 +2,12 @@
 
 from datetime import date
 from decimal import Decimal
-import pytest
 
-from gl_fuzzer.models.coa import ChartOfAccounts
-from gl_fuzzer.models.currency import ExchangeRateProvider
-from gl_fuzzer.models.journal import Batch, DebitCredit, DocumentType, JournalEntry, LineItem
-from gl_fuzzer.subledgers.fx_revaluation import ForeignCurrencyValuationEngine, OpenCurrencyItem
-from gl_fuzzer.generators.r2r_cycle import R2RCycleGenerator
 from gl_fuzzer.generators.distributions import BusinessCalendar
+from gl_fuzzer.generators.r2r_cycle import R2RCycleGenerator
+from gl_fuzzer.models.coa import ChartOfAccounts
+from gl_fuzzer.models.journal import DocumentType
+from gl_fuzzer.subledgers.fx_revaluation import ForeignCurrencyValuationEngine, OpenCurrencyItem
 
 
 def test_fcv_engine_evaluation_ap_loss_and_gain():
@@ -70,7 +68,7 @@ def test_fcv_engine_evaluation_ar_gain_and_loss():
     # AR accounts involved
     acc_codes = [l.account_code for l in val_entry.lines]
     assert "11090" in acc_codes
-    assert ("47100" in acc_codes or "67100" in acc_codes)
+    assert "47100" in acc_codes or "67100" in acc_codes
 
 
 def test_fcv_day1_automated_reversal():

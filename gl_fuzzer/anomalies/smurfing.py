@@ -9,12 +9,10 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 from decimal import Decimal
-from typing import List
-import uuid
 
+from gl_fuzzer.anomalies.base_mutator import BaseAnomalyMutator, MutationContext
 from gl_fuzzer.models.journal import Batch, DebitCredit, DocumentType, JournalEntry, LineItem
 from gl_fuzzer.models.manifest import AnomalyRecord, AnomalyType, SOXControlRef
-from gl_fuzzer.anomalies.base_mutator import BaseAnomalyMutator, MutationContext
 
 
 class SmurfingMutator(BaseAnomalyMutator):
@@ -22,7 +20,9 @@ class SmurfingMutator(BaseAnomalyMutator):
 
     anomaly_type = AnomalyType.SMURFING_SPLIT_APPROVAL
     sox_control = SOXControlRef.P2P_DOA_LIMITS
-    audit_script = "AUDIT-SCRIPT-P2P-004: Multi-invoice vendor clustering within 5% of approval threshold within 48hr window"
+    audit_script = (
+        "AUDIT-SCRIPT-P2P-004: Multi-invoice vendor clustering within 5% of approval threshold within 48hr window"
+    )
     risk_level = "CRITICAL"
 
     def __init__(self, threshold: Decimal = Decimal("10000.00"), cluster_size_range: tuple[int, int] = (3, 6)):
@@ -34,8 +34,8 @@ class SmurfingMutator(BaseAnomalyMutator):
         batch: Batch,
         context: MutationContext,
         injection_rate: float = 0.05,
-    ) -> List[AnomalyRecord]:
-        records: List[AnomalyRecord] = []
+    ) -> list[AnomalyRecord]:
+        records: list[AnomalyRecord] = []
         if injection_rate <= 0.0:
             return records
         base_len = getattr(context, "base_entry_count", 0) or len(batch.entries)
@@ -46,7 +46,7 @@ class SmurfingMutator(BaseAnomalyMutator):
         target_vendors = ["VEND_CORRUPT_701", "VEND_SHELL_992", "VEND_SPLIT_404"]
 
         for c_idx in range(num_clusters):
-            anomaly_id = f"ANOM_SMURF_{f"{int(context.rng.integers(0, 0xFFFFFFFF)):08X}"}"
+            anomaly_id = f"ANOM_SMURF_{f'{int(context.rng.integers(0, 0xFFFFFFFF)):08X}'}"
             cluster_size = int(context.rng.integers(self.cluster_size_range[0], self.cluster_size_range[1] + 1))
             vendor = str(context.rng.choice(target_vendors))
             company_code = batch.entries[0].company_code if batch.entries else "1000"
@@ -71,7 +71,7 @@ class SmurfingMutator(BaseAnomalyMutator):
                 p_date_str = item_dt.date().isoformat()
                 p_time_str = item_dt.time().strftime("%H:%M:%S")
 
-                entry_id = f"DOC_SMURF_{f"{int(context.rng.integers(0, 0xFFFFFFFF)):08X}"}"
+                entry_id = f"DOC_SMURF_{f'{int(context.rng.integers(0, 0xFFFFFFFF)):08X}'}"
                 line1_id = f"{entry_id}-001"
                 line2_id = f"{entry_id}-002"
                 cluster_entry_ids.append(entry_id)
@@ -88,7 +88,7 @@ class SmurfingMutator(BaseAnomalyMutator):
                         amount=amt,
                         posting_key="40",
                         cost_center="CC_CORP",
-                        line_text=f"Consulting invoice leg {i+1} for {vendor}",
+                        line_text=f"Consulting invoice leg {i + 1} for {vendor}",
                     ),
                     LineItem(
                         line_id=line2_id,
@@ -117,7 +117,7 @@ class SmurfingMutator(BaseAnomalyMutator):
                     entry_time=p_time_str,
                     created_at=f"{p_date_str}T{p_time_str}Z",
                     created_by="ROGUE_BUYER_03",
-                    reference=f"SPLIT-{i+1:02d}-{vendor}",
+                    reference=f"SPLIT-{i + 1:02d}-{vendor}",
                     header_text=f"Consulting Services - {vendor}",
                     business_cycle="P2P",
                     lines=lines,

@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import datetime
-from decimal import Decimal, ROUND_HALF_UP
-from enum import Enum
-from typing import Dict, List, Optional, Tuple
 import uuid
-from pydantic import BaseModel, Field
+from decimal import ROUND_HALF_UP, Decimal
+from enum import Enum
+
+from pydantic import BaseModel
 
 from gl_fuzzer.models.coa import ChartOfAccounts
 from gl_fuzzer.models.journal import DebitCredit, DocumentType, JournalEntry, LineItem
@@ -58,26 +57,30 @@ class InvoiceReceipt(BaseModel):
 class ThreeWayMatchingEngine:
     """Operational P2P 3-way matching engine generating realistic GR/IR clearing and PPV vouchers."""
 
-    def __init__(self, inventory: Optional[WarehouseInventory] = None, coa: Optional[ChartOfAccounts] = None):
+    def __init__(self, inventory: WarehouseInventory | None = None, coa: ChartOfAccounts | None = None):
         self.inventory = inventory or WarehouseInventory.create_default()
         self.coa = coa or ChartOfAccounts.create_default()
-        self.purchase_orders: Dict[str, PurchaseOrder] = {}
-        self.goods_receipts: Dict[str, List[GoodsReceipt]] = {}  # po_number -> list of GRs
-        self.invoices: Dict[str, List[InvoiceReceipt]] = {}
+        self.purchase_orders: dict[str, PurchaseOrder] = {}
+        self.goods_receipts: dict[str, list[GoodsReceipt]] = {}  # po_number -> list of GRs
+        self.invoices: dict[str, list[InvoiceReceipt]] = {}
 
     def create_purchase_order(
         self,
         vendor_id: str,
         material_number: str,
         ordered_qty: Decimal | int | float,
-        po_unit_price: Optional[Decimal | int | float] = None,
+        po_unit_price: Decimal | int | float | None = None,
         company_code: str = "1000",
         posting_date: str = "2026-03-10",
     ) -> PurchaseOrder:
         """Issues an official corporate purchase order."""
         mat = self.inventory.get_material(material_number)
         ordered_qty_dec = Decimal(str(ordered_qty))
-        price = Decimal(str(po_unit_price)) if po_unit_price is not None else (mat.moving_avg_price if mat else Decimal("50.00"))
+        price = (
+            Decimal(str(po_unit_price))
+            if po_unit_price is not None
+            else (mat.moving_avg_price if mat else Decimal("50.00"))
+        )
 
         po = PurchaseOrder(
             po_number=f"PO_{uuid.uuid4().hex[:8].upper()}",
@@ -97,9 +100,9 @@ class ThreeWayMatchingEngine:
         self,
         po: PurchaseOrder,
         received_qty: Decimal | int | float,
-        actual_unit_cost: Optional[Decimal | int | float] = None,
+        actual_unit_cost: Decimal | int | float | None = None,
         gr_date: str = "2026-03-15",
-    ) -> Tuple[GoodsReceipt, JournalEntry]:
+    ) -> tuple[GoodsReceipt, JournalEntry]:
         """Receives goods at warehouse dock, updates physical inventory, and generates WE voucher."""
         rec_qty_dec = Decimal(str(received_qty))
         unit_cost = Decimal(str(actual_unit_cost)) if actual_unit_cost is not None else po.po_unit_price
@@ -172,11 +175,11 @@ class ThreeWayMatchingEngine:
     def post_invoice_receipt(
         self,
         po: PurchaseOrder,
-        gr: Optional[GoodsReceipt],
+        gr: GoodsReceipt | None,
         invoiced_qty: Decimal | int | float,
         invoiced_unit_price: Decimal | int | float,
         invoice_date: str = "2026-03-20",
-    ) -> Tuple[InvoiceReceipt, JournalEntry, MatchResult]:
+    ) -> tuple[InvoiceReceipt, JournalEntry, MatchResult]:
         """Evaluates 3-way match, handles Price Variance (PPV), and generates RE voucher."""
         doc_num = f"RE_{uuid.uuid4().hex[:8].upper()}"
         inv_qty_dec = Decimal(str(invoiced_qty))
@@ -218,7 +221,7 @@ class ThreeWayMatchingEngine:
         excess_qty = max(Decimal("0"), inv_qty_dec - (gr.received_qty if gr else Decimal("0")))
         qty_variance_delta = (excess_qty * inv_price_dec).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
-        lines: List[LineItem] = []
+        lines: list[LineItem] = []
 
         # Leg 1: Clear GR/IR Account at standard PO expected cost (omit on phantom invoices where clearing is 0)
         if gr_clearing_amount > Decimal("0.00"):

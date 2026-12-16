@@ -1,21 +1,17 @@
 """Comprehensive unit tests for Multi-Jurisdictional Tax Localization Engine."""
 
 from decimal import Decimal
-import pytest
 
 from gl_fuzzer.models.journal import DebitCredit, DocumentType, JournalEntry, LineItem
 from gl_fuzzer.models.manifest import AnomalyType
+from gl_fuzzer.tax.engine import TaxLocalizationEngine
+from gl_fuzzer.tax.eu_vat import EUVATEngine
 from gl_fuzzer.tax.models import (
-    TaxCalculationResult,
-    TaxCode,
     TaxExemptionReason,
     TaxJurisdiction,
-    TaxReturnSummary,
 )
 from gl_fuzzer.tax.us_sales_tax import USSalesTaxEngine
-from gl_fuzzer.tax.eu_vat import EUVATEngine
 from gl_fuzzer.tax.withholding import WithholdingTaxEngine
-from gl_fuzzer.tax.engine import TaxLocalizationEngine
 from gl_fuzzer.verification.invariants import InvariantVerifier
 
 
@@ -175,9 +171,30 @@ def test_tax_return_summary_net_payable():
         document_date="2026-02-01",
         created_at="2026-02-01T10:00:00Z",
         lines=[
-            LineItem(line_id="L1", entry_id="E1", line_number=1, account_code="11000", debit_credit=DebitCredit.DEBIT, amount=Decimal("1190.00")),
-            LineItem(line_id="L2", entry_id="E1", line_number=2, account_code="40000", debit_credit=DebitCredit.CREDIT, amount=Decimal("1000.00")),
-            LineItem(line_id="L3", entry_id="E1", line_number=3, account_code="22100", debit_credit=DebitCredit.CREDIT, amount=Decimal("190.00")),
+            LineItem(
+                line_id="L1",
+                entry_id="E1",
+                line_number=1,
+                account_code="11000",
+                debit_credit=DebitCredit.DEBIT,
+                amount=Decimal("1190.00"),
+            ),
+            LineItem(
+                line_id="L2",
+                entry_id="E1",
+                line_number=2,
+                account_code="40000",
+                debit_credit=DebitCredit.CREDIT,
+                amount=Decimal("1000.00"),
+            ),
+            LineItem(
+                line_id="L3",
+                entry_id="E1",
+                line_number=3,
+                account_code="22100",
+                debit_credit=DebitCredit.CREDIT,
+                amount=Decimal("190.00"),
+            ),
         ],
     )
     entry2 = JournalEntry(
@@ -190,9 +207,30 @@ def test_tax_return_summary_net_payable():
         document_date="2026-02-05",
         created_at="2026-02-05T10:00:00Z",
         lines=[
-            LineItem(line_id="L4", entry_id="E2", line_number=1, account_code="14000", debit_credit=DebitCredit.DEBIT, amount=Decimal("500.00")),
-            LineItem(line_id="L5", entry_id="E2", line_number=2, account_code="13000", debit_credit=DebitCredit.DEBIT, amount=Decimal("95.00")),
-            LineItem(line_id="L6", entry_id="E2", line_number=3, account_code="20000", debit_credit=DebitCredit.CREDIT, amount=Decimal("595.00")),
+            LineItem(
+                line_id="L4",
+                entry_id="E2",
+                line_number=1,
+                account_code="14000",
+                debit_credit=DebitCredit.DEBIT,
+                amount=Decimal("500.00"),
+            ),
+            LineItem(
+                line_id="L5",
+                entry_id="E2",
+                line_number=2,
+                account_code="13000",
+                debit_credit=DebitCredit.DEBIT,
+                amount=Decimal("95.00"),
+            ),
+            LineItem(
+                line_id="L6",
+                entry_id="E2",
+                line_number=3,
+                account_code="20000",
+                debit_credit=DebitCredit.CREDIT,
+                amount=Decimal("595.00"),
+            ),
         ],
     )
 
@@ -215,8 +253,22 @@ def test_tax_applied_to_p2p_invoice_preserves_balance():
         document_date="2026-03-01",
         created_at="2026-03-01T10:00:00Z",
         lines=[
-            LineItem(line_id="L1", entry_id="KR_TEST", line_number=1, account_code="64000", debit_credit=DebitCredit.DEBIT, amount=Decimal("1000.00")),
-            LineItem(line_id="L2", entry_id="KR_TEST", line_number=2, account_code="20000", debit_credit=DebitCredit.CREDIT, amount=Decimal("1000.00")),
+            LineItem(
+                line_id="L1",
+                entry_id="KR_TEST",
+                line_number=1,
+                account_code="64000",
+                debit_credit=DebitCredit.DEBIT,
+                amount=Decimal("1000.00"),
+            ),
+            LineItem(
+                line_id="L2",
+                entry_id="KR_TEST",
+                line_number=2,
+                account_code="20000",
+                debit_credit=DebitCredit.CREDIT,
+                amount=Decimal("1000.00"),
+            ),
         ],
     )
     updated = facade.apply_tax_to_entry(entry, jurisdiction=TaxJurisdiction.EU_DE, is_purchase=True)

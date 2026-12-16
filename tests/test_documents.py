@@ -1,32 +1,60 @@
 """Tests for Unstructured Financial Context and Multimodal Artifact Generation."""
 
+import tempfile
 from decimal import Decimal
 from pathlib import Path
-import tempfile
-import pytest
 
-from gl_fuzzer.models.journal import JournalEntry, LineItem, DocumentType, DebitCredit
-from gl_fuzzer.documents.models import DocumentArtifactType, DocumentMismatchType, SyntheticInvoiceData, DocumentItemLine
-from gl_fuzzer.documents.pdf_generator import FinancialPDFGenerator
 from gl_fuzzer.documents.email_generator import EmailThreadGenerator
 from gl_fuzzer.documents.mismatch_injector import MultimodalMismatchInjector
+from gl_fuzzer.documents.models import (
+    DocumentArtifactType,
+    DocumentItemLine,
+    DocumentMismatchType,
+    SyntheticInvoiceData,
+)
+from gl_fuzzer.documents.pdf_generator import FinancialPDFGenerator
+from gl_fuzzer.models.journal import DebitCredit, DocumentType, JournalEntry, LineItem
 
 
 def _create_sample_entry():
     entry_id = "ENT-DOC-TEST"
     lines = [
-        LineItem(line_id=f"{entry_id}-1", entry_id=entry_id, line_number=1, account_code="50000",
-                 debit_credit=DebitCredit.DEBIT, amount=Decimal("12000.00"),
-                 amount_local=Decimal("12000.00"), amount_group=Decimal("12000.00"), currency="USD"),
-        LineItem(line_id=f"{entry_id}-2", entry_id=entry_id, line_number=2, account_code="20000",
-                 debit_credit=DebitCredit.CREDIT, amount=Decimal("12000.00"),
-                 amount_local=Decimal("12000.00"), amount_group=Decimal("12000.00"), currency="USD"),
+        LineItem(
+            line_id=f"{entry_id}-1",
+            entry_id=entry_id,
+            line_number=1,
+            account_code="50000",
+            debit_credit=DebitCredit.DEBIT,
+            amount=Decimal("12000.00"),
+            amount_local=Decimal("12000.00"),
+            amount_group=Decimal("12000.00"),
+            currency="USD",
+        ),
+        LineItem(
+            line_id=f"{entry_id}-2",
+            entry_id=entry_id,
+            line_number=2,
+            account_code="20000",
+            debit_credit=DebitCredit.CREDIT,
+            amount=Decimal("12000.00"),
+            amount_local=Decimal("12000.00"),
+            amount_group=Decimal("12000.00"),
+            currency="USD",
+        ),
     ]
     return JournalEntry(
-        entry_id=entry_id, batch_id="B1", company_code="1000", fiscal_year=2026,
-        document_type=DocumentType.KR, document_number="1900000555", posting_date="2026-03-20",
-        document_date="2026-03-20", created_at="2026-03-20T10:00:00", reference="INV-TEST-555",
-        header_text="Precision Tooling & Equipment Inc", lines=lines,
+        entry_id=entry_id,
+        batch_id="B1",
+        company_code="1000",
+        fiscal_year=2026,
+        document_type=DocumentType.KR,
+        document_number="1900000555",
+        posting_date="2026-03-20",
+        document_date="2026-03-20",
+        created_at="2026-03-20T10:00:00",
+        reference="INV-TEST-555",
+        header_text="Precision Tooling & Equipment Inc",
+        lines=lines,
     )
 
 
@@ -47,10 +75,13 @@ def test_pure_python_pdf_invoice_generation():
             total_amount=Decimal("5000.00"),
             items=[
                 DocumentItemLine(
-                    item_no=1, description="Standard Logistics Freight Handling",
-                    quantity=Decimal("1"), unit_price=Decimal("5000.00"), total_price=Decimal("5000.00")
+                    item_no=1,
+                    description="Standard Logistics Freight Handling",
+                    quantity=Decimal("1"),
+                    unit_price=Decimal("5000.00"),
+                    total_price=Decimal("5000.00"),
                 )
-            ]
+            ],
         )
 
         res = gen.generate_invoice_pdf(inv_data, out_pdf)
@@ -116,4 +147,3 @@ def test_detect_multimodal_document_mismatches_audit():
         assert audit_res["has_multimodal_mismatches"] is True
         assert audit_res["flagged_mismatches"][0]["mismatch_type"] == "OCR_AMOUNT_MISMATCH"
         assert audit_res["flagged_mismatches"][0]["discrepancy"] == "2500.00"
-

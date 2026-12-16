@@ -1,18 +1,18 @@
 """Automated unit test suite for IBM Mainframe, COBOL, EBCDIC, NACHA ACH, BAI2, and SWIFT MT940."""
 
 from decimal import Decimal
+
 import pytest
 
-from gl_fuzzer.legacy_protocols.models import (
-    LegacyProtocolType,
-    ProtocolFuzzAnomaly,
-)
 from gl_fuzzer.legacy_protocols.mainframe_engine import (
     MainframeEngine,
-    MainframeMutator,
     MainframeSerializer,
     pack_comp3,
     unpack_comp3,
+)
+from gl_fuzzer.legacy_protocols.models import (
+    LegacyProtocolType,
+    ProtocolFuzzAnomaly,
 )
 
 
@@ -48,8 +48,22 @@ class TestCOBOLSerialization:
 
     def test_cobol_80col_punched_card(self):
         records = [
-            {"doc_id": "VCH001", "date": "20260414", "account": "10100000", "dr_cr": "DR", "amount": "1250.50", "description": "CONSULTING EXPENSE"},
-            {"doc_id": "VCH002", "date": "20260414", "account": "20100000", "dr_cr": "CR", "amount": "1250.50", "description": "ACCOUNTS PAYABLE"},
+            {
+                "doc_id": "VCH001",
+                "date": "20260414",
+                "account": "10100000",
+                "dr_cr": "DR",
+                "amount": "1250.50",
+                "description": "CONSULTING EXPENSE",
+            },
+            {
+                "doc_id": "VCH002",
+                "date": "20260414",
+                "account": "20100000",
+                "dr_cr": "CR",
+                "amount": "1250.50",
+                "description": "ACCOUNTS PAYABLE",
+            },
         ]
         text = MainframeSerializer.serialize_cobol_80col(records)
         lines = text.splitlines()
@@ -60,7 +74,14 @@ class TestCOBOLSerialization:
 
     def test_cobol_132col_line_report(self):
         records = [
-            {"doc_id": "VCH001", "date": "20260414", "account": "10100000", "dr_cr": "DR", "amount": "1250.50", "description": "GENERAL JOURNAL LINE"},
+            {
+                "doc_id": "VCH001",
+                "date": "20260414",
+                "account": "10100000",
+                "dr_cr": "DR",
+                "amount": "1250.50",
+                "description": "GENERAL JOURNAL LINE",
+            },
         ]
         text = MainframeSerializer.serialize_cobol_132col(records)
         lines = text.splitlines()
@@ -105,9 +126,30 @@ class TestNACHAACHSerialization:
 
     def test_nacha_ach_94_char_invariant(self):
         entries = [
-            {"routing": "021000021", "account": "987654321", "amount": "100.00", "dr_cr": "CR", "vendor_id": "VEND01", "name": "ALPHA CORP"},
-            {"routing": "021000021", "account": "112233445", "amount": "200.00", "dr_cr": "DR", "vendor_id": "VEND02", "name": "BETA CORP"},
-            {"routing": "121000358", "account": "556677889", "amount": "150.00", "dr_cr": "CR", "vendor_id": "VEND03", "name": "GAMMA CORP"},
+            {
+                "routing": "021000021",
+                "account": "987654321",
+                "amount": "100.00",
+                "dr_cr": "CR",
+                "vendor_id": "VEND01",
+                "name": "ALPHA CORP",
+            },
+            {
+                "routing": "021000021",
+                "account": "112233445",
+                "amount": "200.00",
+                "dr_cr": "DR",
+                "vendor_id": "VEND02",
+                "name": "BETA CORP",
+            },
+            {
+                "routing": "121000358",
+                "account": "556677889",
+                "amount": "150.00",
+                "dr_cr": "CR",
+                "vendor_id": "VEND03",
+                "name": "GAMMA CORP",
+            },
         ]
         text = MainframeSerializer.serialize_nacha_ach(entries)
         lines = text.splitlines()

@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from decimal import Decimal
 import hashlib
-from typing import Any, Dict, List, Optional, Tuple
+from datetime import datetime, timezone
+
 from pydantic import BaseModel, Field
 
 from gl_fuzzer.models.journal import JournalEntry
@@ -13,6 +12,7 @@ from gl_fuzzer.models.journal import JournalEntry
 
 class MerkleIntegrityError(Exception):
     """Raised when cryptographic Merkle root or receipt proof verification fails."""
+
     pass
 
 
@@ -23,11 +23,12 @@ class MerkleProofStep(BaseModel):
 
 class TripleEntryReceipt(BaseModel):
     """Cryptographic electronic receipt proving inclusion in the immutable ledger."""
+
     entry_id: str
     document_number: str
     entry_leaf_hash: str
     root_hash: str
-    proof_steps: List[MerkleProofStep] = Field(default_factory=list)
+    proof_steps: list[MerkleProofStep] = Field(default_factory=list)
     timestamp_utc: str
     signature: str = Field(default="")
 
@@ -35,10 +36,10 @@ class TripleEntryReceipt(BaseModel):
 class MerkleLedger:
     """Enterprise SHA-256 Binary Merkle Tree maintaining cryptographic integrity proofs."""
 
-    def __init__(self, entries: Optional[List[JournalEntry]] = None):
-        self.entries: List[JournalEntry] = entries or []
-        self.leaves: List[bytes] = []
-        self.tree_levels: List[List[bytes]] = []
+    def __init__(self, entries: list[JournalEntry] | None = None):
+        self.entries: list[JournalEntry] = entries or []
+        self.leaves: list[bytes] = []
+        self.tree_levels: list[list[bytes]] = []
         self.root_hash: str = ""
 
         if self.entries:
@@ -82,7 +83,7 @@ class MerkleLedger:
 
         current_level = self.leaves
         while len(current_level) > 1:
-            next_level: List[bytes] = []
+            next_level: list[bytes] = []
             for i in range(0, len(current_level), 2):
                 parent = self.hash_pair(current_level[i], current_level[i + 1])
                 next_level.append(parent)
@@ -91,12 +92,12 @@ class MerkleLedger:
 
         self.root_hash = self.tree_levels[-1][0].hex()
 
-    def get_inclusion_proof(self, entry_index: int) -> List[MerkleProofStep]:
+    def get_inclusion_proof(self, entry_index: int) -> list[MerkleProofStep]:
         """Generates O(log N) audit path proof steps for a given entry index."""
         if entry_index < 0 or entry_index >= len(self.entries):
             raise IndexError("Entry index out of range")
 
-        proof: List[MerkleProofStep] = []
+        proof: list[MerkleProofStep] = []
         idx = entry_index
 
         for level in self.tree_levels[:-1]:
@@ -115,7 +116,7 @@ class MerkleLedger:
         return proof
 
     @classmethod
-    def verify_proof(cls, leaf_hash_hex: str, proof: List[MerkleProofStep], expected_root_hex: str) -> bool:
+    def verify_proof(cls, leaf_hash_hex: str, proof: list[MerkleProofStep], expected_root_hex: str) -> bool:
         """Verifies inclusion proof by recalculating path from leaf to root."""
         current = bytes.fromhex(leaf_hash_hex)
         for step in proof:

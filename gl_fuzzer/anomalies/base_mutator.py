@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import List, Optional, Tuple
+from typing import TYPE_CHECKING
+
 import numpy as np
 
+if TYPE_CHECKING:
+    from gl_fuzzer.generators.distributions import BusinessCalendar
 from gl_fuzzer.models.coa import ChartOfAccounts
-from gl_fuzzer.models.journal import Batch, JournalEntry
+from gl_fuzzer.models.journal import Batch
 from gl_fuzzer.models.manifest import AnomalyRecord, AnomalyType, SOXControlRef
-from gl_fuzzer.generators.distributions import BusinessCalendar
 
 
 class MutationContext:
@@ -19,7 +21,7 @@ class MutationContext:
         self,
         coa: ChartOfAccounts,
         calendar: BusinessCalendar,
-        rng: Optional[np.random.Generator] = None,
+        rng: np.random.Generator | None = None,
     ):
         self.coa = coa
         self.calendar = calendar
@@ -53,9 +55,9 @@ class BaseAnomalyMutator(ABC):
         batch: Batch,
         context: MutationContext,
         injection_rate: float = 0.05,
-    ) -> List[AnomalyRecord]:
+    ) -> list[AnomalyRecord]:
         """Mutates existing entries or injects new anomalous entries into the batch.
-        
+
         Returns the list of AnomalyRecord instances describing the injected signals.
         Strictly preserves double-entry mathematical balance: Σ(Debits) == Σ(Credits).
         """

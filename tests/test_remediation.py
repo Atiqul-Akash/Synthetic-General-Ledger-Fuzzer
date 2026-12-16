@@ -1,24 +1,39 @@
 """Tests for Automated Remediation Oracles and the Healing Loop."""
 
 from decimal import Decimal
-import pytest
 
-from gl_fuzzer.models.journal import JournalEntry, LineItem, DocumentType, DebitCredit
-from gl_fuzzer.remediation.models import RemediationTargetType, PatchVerificationStatus
+from gl_fuzzer.models.journal import DebitCredit, DocumentType, JournalEntry, LineItem
 from gl_fuzzer.remediation.engine import RemediationAdvisor
 from gl_fuzzer.remediation.healing_loop import HealingLoopRunner
+from gl_fuzzer.remediation.models import PatchVerificationStatus, RemediationTargetType
 
 
 def _create_sample_entry(doc_type, lines=None, header="Test"):
     entry_id = "ENT-TEST-001"
     if lines is None:
         lines = [
-            LineItem(line_id=f"{entry_id}-1", entry_id=entry_id, line_number=1, account_code="20000",
-                     debit_credit=DebitCredit.DEBIT, amount=Decimal("1000.00"),
-                     amount_local=Decimal("1000.00"), amount_group=Decimal("1000.00"), currency="USD"),
-            LineItem(line_id=f"{entry_id}-2", entry_id=entry_id, line_number=2, account_code="10100",
-                     debit_credit=DebitCredit.CREDIT, amount=Decimal("1000.00"),
-                     amount_local=Decimal("1000.00"), amount_group=Decimal("1000.00"), currency="USD"),
+            LineItem(
+                line_id=f"{entry_id}-1",
+                entry_id=entry_id,
+                line_number=1,
+                account_code="20000",
+                debit_credit=DebitCredit.DEBIT,
+                amount=Decimal("1000.00"),
+                amount_local=Decimal("1000.00"),
+                amount_group=Decimal("1000.00"),
+                currency="USD",
+            ),
+            LineItem(
+                line_id=f"{entry_id}-2",
+                entry_id=entry_id,
+                line_number=2,
+                account_code="10100",
+                debit_credit=DebitCredit.CREDIT,
+                amount=Decimal("1000.00"),
+                amount_local=Decimal("1000.00"),
+                amount_group=Decimal("1000.00"),
+                currency="USD",
+            ),
         ]
     return JournalEntry(
         entry_id=entry_id,
@@ -82,12 +97,28 @@ def test_remediation_inventory_shrinkage():
     assert "chk_inventory_clearing" in patch.code_or_rule
 
     lines = [
-        LineItem(line_id="L1", entry_id="ENT-1", line_number=1, account_code="99999",
-                 debit_credit=DebitCredit.DEBIT, amount=Decimal("5000.00"),
-                 amount_local=Decimal("5000.00"), amount_group=Decimal("5000.00"), currency="USD"),
-        LineItem(line_id="L2", entry_id="ENT-1", line_number=2, account_code="14000",
-                 debit_credit=DebitCredit.CREDIT, amount=Decimal("5000.00"),
-                 amount_local=Decimal("5000.00"), amount_group=Decimal("5000.00"), currency="USD"),
+        LineItem(
+            line_id="L1",
+            entry_id="ENT-1",
+            line_number=1,
+            account_code="99999",
+            debit_credit=DebitCredit.DEBIT,
+            amount=Decimal("5000.00"),
+            amount_local=Decimal("5000.00"),
+            amount_group=Decimal("5000.00"),
+            currency="USD",
+        ),
+        LineItem(
+            line_id="L2",
+            entry_id="ENT-1",
+            line_number=2,
+            account_code="14000",
+            debit_credit=DebitCredit.CREDIT,
+            amount=Decimal("5000.00"),
+            amount_local=Decimal("5000.00"),
+            amount_group=Decimal("5000.00"),
+            currency="USD",
+        ),
     ]
     bad_entry = _create_sample_entry(DocumentType.SA, lines=lines)
     res = HealingLoopRunner.verify_patch(patch, attack_entry=bad_entry)

@@ -1,21 +1,21 @@
 """Legacy Mainframe, Banking, and Supply Chain EDI Protocol Serialization & Fuzzing Package."""
 
-from gl_fuzzer.legacy_protocols.models import (
-    LegacyProtocolType,
-    ProtocolFuzzAnomaly,
-    LegacySerializationResult,
-)
 from gl_fuzzer.legacy_protocols.edi_engine import (
-    EDISerializer,
-    EDIMutator,
     EDIEngine,
+    EDIMutator,
+    EDISerializer,
 )
 from gl_fuzzer.legacy_protocols.mainframe_engine import (
+    MainframeEngine,
+    MainframeMutator,
+    MainframeSerializer,
     pack_comp3,
     unpack_comp3,
-    MainframeSerializer,
-    MainframeMutator,
-    MainframeEngine,
+)
+from gl_fuzzer.legacy_protocols.models import (
+    LegacyProtocolType,
+    LegacySerializationResult,
+    ProtocolFuzzAnomaly,
 )
 
 __all__ = [

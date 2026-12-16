@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from decimal import Decimal, ROUND_HALF_UP
-from enum import Enum
-from typing import Dict, List, Optional, Tuple, Any
 import uuid
+from datetime import datetime, timezone
+from decimal import ROUND_HALF_UP, Decimal
+from enum import Enum
+
 from pydantic import BaseModel, Field
 
 from gl_fuzzer.models.journal import (
@@ -42,6 +42,7 @@ class AssetStatus(str, Enum):
 
 class AssetComponent(BaseModel):
     """Component for component depreciation model (IAS 16.43)."""
+
     component_id: str
     description: str
     cost: Decimal
@@ -53,6 +54,7 @@ class AssetComponent(BaseModel):
 
 class FixedAssetMaster(BaseModel):
     """Fixed asset master record complying with IAS 16 & IFRS 16."""
+
     asset_id: str = Field(..., description="Unique Asset ID (ANLN1)")
     description: str = Field(..., description="Asset description")
     asset_class: AssetClass = Field(default=AssetClass.MACHINERY)
@@ -61,23 +63,20 @@ class FixedAssetMaster(BaseModel):
     salvage_value: Decimal = Field(default=Decimal("0.00"), description="Estimated residual value")
     useful_life_months: int = Field(..., description="Useful economic life in months")
     depreciation_method: DepreciationMethod = Field(default=DepreciationMethod.STRAIGHT_LINE)
-    total_estimated_units: Optional[Decimal] = Field(default=None, description="Total units for UOP method")
+    total_estimated_units: Decimal | None = Field(default=None, description="Total units for UOP method")
     accumulated_depreciation: Decimal = Field(default=Decimal("0.00"))
     accumulated_impairment: Decimal = Field(default=Decimal("0.00"))
     revaluation_surplus: Decimal = Field(default=Decimal("0.00"))
     status: AssetStatus = Field(default=AssetStatus.ACTIVE)
-    components: List[AssetComponent] = Field(default_factory=list)
+    components: list[AssetComponent] = Field(default_factory=list)
     cost_center: str = Field(default="CC_OPS_100")
-    cgu_id: Optional[str] = Field(default=None, description="Cash Generating Unit ID (IAS 36)")
+    cgu_id: str | None = Field(default=None, description="Cash Generating Unit ID (IAS 36)")
 
     @property
     def carrying_value(self) -> Decimal:
         """Net Book Value (NBV) = Original Cost + Revaluation - Accum Dep - Accum Impairment."""
         nbv = (
-            self.original_cost
-            + self.revaluation_surplus
-            - self.accumulated_depreciation
-            - self.accumulated_impairment
+            self.original_cost + self.revaluation_surplus - self.accumulated_depreciation - self.accumulated_impairment
         )
         return max(Decimal("0.00"), nbv).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
@@ -98,7 +97,7 @@ class FixedAssetSubledger:
     ):
         self.capitalization_threshold = capitalization_threshold
         self.company_code = company_code
-        self.assets: Dict[str, FixedAssetMaster] = {}
+        self.assets: dict[str, FixedAssetMaster] = {}
         self.voucher_sequence = 1
 
     def _next_doc_number(self, prefix: str = "FA") -> str:
@@ -116,11 +115,11 @@ class FixedAssetSubledger:
         salvage_value: Decimal = Decimal("0.00"),
         depreciation_method: DepreciationMethod = DepreciationMethod.STRAIGHT_LINE,
         cost_center: str = "CC_OPS_100",
-        components: Optional[List[AssetComponent]] = None,
-        total_estimated_units: Optional[Decimal] = None,
-        cgu_id: Optional[str] = None,
-        asset_id: Optional[str] = None,
-    ) -> Tuple[Optional[FixedAssetMaster], JournalEntry]:
+        components: list[AssetComponent] | None = None,
+        total_estimated_units: Decimal | None = None,
+        cgu_id: str | None = None,
+        asset_id: str | None = None,
+    ) -> tuple[FixedAssetMaster | None, JournalEntry]:
         """Registers a newly acquired asset, enforcing capitalization threshold."""
         if useful_life_months <= 0:
             raise ValueError(f"useful_life_months must be > 0, got {useful_life_months}")
@@ -177,7 +176,9 @@ class FixedAssetSubledger:
 
         # Capitalize asset
         asset_account = "17100" if asset_class == AssetClass.ROU_LEASE else "17000"
-        asset_name = "Right-of-Use Assets - Leases" if asset_class == AssetClass.ROU_LEASE else "Property, Plant & Equipment"
+        asset_name = (
+            "Right-of-Use Assets - Leases" if asset_class == AssetClass.ROU_LEASE else "Property, Plant & Equipment"
+        )
 
         asset = FixedAssetMaster(
             asset_id=aid,
@@ -236,7 +237,7 @@ class FixedAssetSubledger:
         return asset, entry
 
     @staticmethod
-    def _parse_period(period_date: str) -> Tuple[int, int]:
+    def _parse_period(period_date: str) -> tuple[int, int]:
         """Parses and validates a YYYY-MM-DD period date into (fiscal_year, fiscal_period)."""
         parts = str(period_date).strip().split("-")
         if len(parts) < 2:
@@ -250,8 +251,8 @@ class FixedAssetSubledger:
         self,
         asset_id: str,
         period_date: str,
-        units_produced: Optional[Decimal] = None,
-    ) -> Optional[JournalEntry]:
+        units_produced: Decimal | None = None,
+    ) -> JournalEntry | None:
         """Calculates and posts monthly depreciation for an active asset."""
         asset = self.assets.get(asset_id)
         if not asset:
@@ -276,9 +277,7 @@ class FixedAssetSubledger:
 
         elif asset.depreciation_method == DepreciationMethod.DOUBLE_DECLINING:
             rate = Decimal("2.0") / Decimal(str(asset.useful_life_months))
-            monthly_dep = (asset.carrying_value * rate).quantize(
-                Decimal("0.01"), rounding=ROUND_HALF_UP
-            )
+            monthly_dep = (asset.carrying_value * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
             max_possible = asset.carrying_value - asset.salvage_value
             dep_amount = min(monthly_dep, max_possible)
 
@@ -287,9 +286,7 @@ class FixedAssetSubledger:
                 return None
             units = Decimal(str(units_produced or Decimal("0.00")))
             rate_per_unit = asset.depreciable_base / asset.total_estimated_units
-            monthly_dep = (units * rate_per_unit).quantize(
-                Decimal("0.01"), rounding=ROUND_HALF_UP
-            )
+            monthly_dep = (units * rate_per_unit).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
             max_possible = asset.carrying_value - asset.salvage_value
             dep_amount = min(monthly_dep, max_possible)
 
@@ -313,9 +310,7 @@ class FixedAssetSubledger:
                     else:
                         comp_dep = Decimal("0.00")
                 else:
-                    comp_dep = (comp_base / Decimal(str(life))).quantize(
-                        Decimal("0.01"), rounding=ROUND_HALF_UP
-                    )
+                    comp_dep = (comp_base / Decimal(str(life))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
                 actual_comp_dep = min(comp_dep, comp_max)
                 comp_allocations.append((comp, actual_comp_dep))
                 total_comp_dep += actual_comp_dep
@@ -394,7 +389,7 @@ class FixedAssetSubledger:
         asset_id: str,
         recoverable_amount: Decimal,
         period_date: str,
-    ) -> Optional[JournalEntry]:
+    ) -> JournalEntry | None:
         """IAS 36 Impairment Test: Compares carrying value against recoverable amount."""
         asset = self.assets.get(asset_id)
         if not asset or asset.status == AssetStatus.RETIRED:
@@ -461,7 +456,7 @@ class FixedAssetSubledger:
         asset_id: str,
         disposal_proceeds: Decimal,
         period_date: str,
-    ) -> Optional[JournalEntry]:
+    ) -> JournalEntry | None:
         """Retires an asset, derecognizing cost/depreciation and posting gain/loss."""
         asset = self.assets.get(asset_id)
         if not asset or asset.status == AssetStatus.RETIRED:
@@ -484,7 +479,7 @@ class FixedAssetSubledger:
         entry_id = f"DOC_{doc_num}"
         now_utc = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
-        lines: List[LineItem] = []
+        lines: list[LineItem] = []
         line_num = 1
 
         # 1. Cash proceeds (if any)
@@ -557,7 +552,11 @@ class FixedAssetSubledger:
 
         # 5. Derecognize Gross Asset Cost (Credit) - includes revaluation surplus
         asset_account = "17100" if asset.asset_class == AssetClass.ROU_LEASE else "17000"
-        asset_name = "Right-of-Use Assets - Leases" if asset.asset_class == AssetClass.ROU_LEASE else "Property, Plant & Equipment"
+        asset_name = (
+            "Right-of-Use Assets - Leases"
+            if asset.asset_class == AssetClass.ROU_LEASE
+            else "Property, Plant & Equipment"
+        )
         gross_cost = cost + asset.revaluation_surplus
 
         lines.append(
@@ -647,7 +646,7 @@ class FixedAssetSubledger:
         asset_id: str,
         fair_value: Decimal,
         period_date: str,
-    ) -> Optional[JournalEntry]:
+    ) -> JournalEntry | None:
         """IAS 16.31 Revaluation Model: Restates asset to fair value with credit to revaluation surplus."""
         asset = self.assets.get(asset_id)
         if not asset or asset.status == AssetStatus.RETIRED:
@@ -717,6 +716,7 @@ class FixedAssetSubledger:
 # Calibrated Fraud Anomaly Mutators for Fixed Assets
 # ---------------------------------------------------------------------------
 
+
 class ImpairmentOmissionMutator:
     """Fraud Mutator: Fraudulently omits required IAS 36 write-downs to inflate assets."""
 
@@ -726,7 +726,7 @@ class ImpairmentOmissionMutator:
         asset_id: str,
         recoverable_amount: Decimal,
         period_date: str,
-    ) -> Optional[JournalEntry]:
+    ) -> JournalEntry | None:
         asset = subledger.assets.get(asset_id)
         if not asset:
             return None
@@ -742,8 +742,8 @@ class ZombieAssetMutator:
         subledger: FixedAssetSubledger,
         asset_id: str,
         period_date: str,
-        ghost_amount: Optional[Decimal] = None,
-    ) -> Optional[JournalEntry]:
+        ghost_amount: Decimal | None = None,
+    ) -> JournalEntry | None:
         asset = subledger.assets.get(asset_id)
         if not asset:
             return None
@@ -807,19 +807,19 @@ class CapitalizationThresholdEvasionMutator:
         total_expenditure: Decimal,
         splits: int,
         period_date: str,
-    ) -> List[JournalEntry]:
+    ) -> list[JournalEntry]:
         if splits <= 0:
             raise ValueError(f"splits must be > 0, got {splits}")
         total = Decimal(str(total_expenditure))
         split_amt = (total / Decimal(str(splits))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-        entries: List[JournalEntry] = []
+        entries: list[JournalEntry] = []
         allocated = Decimal("0.00")
 
         for i in range(splits):
             cost_i = total - allocated if i == splits - 1 else split_amt
             allocated += cost_i
             _, entry = subledger.register_asset(
-                description=f"Split Invoiced Item Part {i+1}/{splits}",
+                description=f"Split Invoiced Item Part {i + 1}/{splits}",
                 cost=cost_i,
                 useful_life_months=36,
                 capitalization_date=period_date,

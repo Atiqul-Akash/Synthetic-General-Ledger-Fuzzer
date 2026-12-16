@@ -3,15 +3,14 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
-from decimal import Decimal, ROUND_HALF_UP
-from typing import List, Optional, Union
-import uuid
+from decimal import Decimal
+
 import numpy as np
 
-from gl_fuzzer.models.coa import ChartOfAccounts
-from gl_fuzzer.models.journal import DebitCredit, DocumentType, JournalEntry, LineItem
 from gl_fuzzer.generators.distributions import BusinessCalendar, LogNormalAmountGenerator
 from gl_fuzzer.generators.hawkes_process import CoupledHawkesPointProcess, PaymentTerms
+from gl_fuzzer.models.coa import ChartOfAccounts
+from gl_fuzzer.models.journal import DebitCredit, DocumentType, JournalEntry, LineItem
 
 
 class P2PCycleGenerator:
@@ -21,9 +20,9 @@ class P2PCycleGenerator:
         self,
         coa: ChartOfAccounts,
         calendar: BusinessCalendar,
-        amount_gen: Optional[LogNormalAmountGenerator] = None,
-        rng: Optional[np.random.Generator] = None,
-        hawkes_process: Optional[CoupledHawkesPointProcess] = None,
+        amount_gen: LogNormalAmountGenerator | None = None,
+        rng: np.random.Generator | None = None,
+        hawkes_process: CoupledHawkesPointProcess | None = None,
     ):
         self.coa = coa
         self.calendar = calendar
@@ -43,19 +42,16 @@ class P2PCycleGenerator:
             PaymentTerms.DUE_ON_RECEIPT,
         ]
         terms_probs = [0.55, 0.20, 0.15, 0.07, 0.03]
-        self.vendor_terms = {
-            v: self.rng.choice(terms_choices, p=terms_probs)
-            for v in self.vendors
-        }
+        self.vendor_terms = {v: self.rng.choice(terms_choices, p=terms_probs) for v in self.vendors}
 
     def generate_full_p2p_flow(
         self,
         batch_id: str,
         company_code: str = "1000",
-        fixed_amount: Optional[Decimal] = None,
-        fixed_vendor: Optional[str] = None,
-        terms: Optional[Union[PaymentTerms, str]] = None,
-    ) -> List[JournalEntry]:
+        fixed_amount: Decimal | None = None,
+        fixed_vendor: str | None = None,
+        terms: PaymentTerms | str | None = None,
+    ) -> list[JournalEntry]:
         """Generates a coherent 3-stage P2P sequence: Goods Receipt -> Invoice Receipt -> Payment."""
         amount = fixed_amount if fixed_amount is not None else self.amount_gen.generate()
         vendor = fixed_vendor if fixed_vendor is not None else str(self.rng.choice(self.vendors))
@@ -67,7 +63,7 @@ class P2PCycleGenerator:
         gr_date = self.calendar.random_business_date()
         gr_time = self.calendar.normal_business_time()
         gr_dt = f"{gr_date.isoformat()}T{gr_time.isoformat()}Z"
-        gr_id = f"DOC_GR_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
+        gr_id = f"DOC_GR_{f'{int(self.rng.integers(0, 0xFFFFFFFF)):08X}'}"
 
         gr_lines = [
             LineItem(
@@ -119,7 +115,7 @@ class P2PCycleGenerator:
         ir_date = self.calendar.snap_to_weekday(ir_date)
         ir_time = self.calendar.normal_business_time()
         ir_dt = f"{ir_date.isoformat()}T{ir_time.isoformat()}Z"
-        ir_id = f"DOC_IR_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
+        ir_id = f"DOC_IR_{f'{int(self.rng.integers(0, 0xFFFFFFFF)):08X}'}"
         inv_ref = f"INV-{self.rng.integers(100000, 999999)}"
 
         ir_lines = [
@@ -174,11 +170,15 @@ class P2PCycleGenerator:
             snap_to_payment_run=True,
             rng=self.rng,
         )
-        raw_pay_date = min(sampled_pay_date, self.calendar.end_date) if sampled_pay_date else min(ir_date + timedelta(days=delay_days), self.calendar.end_date)
+        raw_pay_date = (
+            min(sampled_pay_date, self.calendar.end_date)
+            if sampled_pay_date
+            else min(ir_date + timedelta(days=delay_days), self.calendar.end_date)
+        )
         pay_date = self.calendar.snap_to_weekday(raw_pay_date)
         pay_time = self.calendar.normal_business_time()
         pay_dt = f"{pay_date.isoformat()}T{pay_time.isoformat()}Z"
-        pay_id = f"DOC_PAY_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
+        pay_id = f"DOC_PAY_{f'{int(self.rng.integers(0, 0xFFFFFFFF)):08X}'}"
 
         pay_lines = [
             LineItem(
@@ -231,10 +231,10 @@ class P2PCycleGenerator:
         self,
         batch_id: str,
         company_code: str = "1000",
-        amount: Optional[Decimal] = None,
-        vendor: Optional[str] = None,
-        posting_date: Optional[str] = None,
-        posting_time: Optional[str] = None,
+        amount: Decimal | None = None,
+        vendor: str | None = None,
+        posting_date: str | None = None,
+        posting_time: str | None = None,
         user: str = "AUTO_MIRO_BATCH",
     ) -> JournalEntry:
         """Generates a standalone vendor invoice entry (direct AP expense or inventory)."""
@@ -257,6 +257,7 @@ class P2PCycleGenerator:
             else:
                 try:
                     from datetime import date
+
                     parsed_d = date.fromisoformat(p_date_str)
                     year, month = parsed_d.year, parsed_d.month
                     p_date_str = parsed_d.isoformat()
@@ -264,7 +265,7 @@ class P2PCycleGenerator:
                     year, month = 2026, 1
 
         p_time_str = posting_time if posting_time is not None else self.calendar.normal_business_time().isoformat()
-        entry_id = f"DOC_AP_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
+        entry_id = f"DOC_AP_{f'{int(self.rng.integers(0, 0xFFFFFFFF)):08X}'}"
 
         expense_accounts = ["62000", "62100", "63000", "64000", "66000", "69000"]
         exp_acc = str(self.rng.choice(expense_accounts))
@@ -321,17 +322,19 @@ class P2PCycleGenerator:
         batch_id: str,
         invoice_entry: JournalEntry,
         company_code: str = "1000",
-        terms: Union[PaymentTerms, str] = PaymentTerms.NET_30,
+        terms: PaymentTerms | str = PaymentTerms.NET_30,
     ) -> JournalEntry:
         """Generates matching vendor payment document (KZ) for an existing invoice."""
-        ap_lines = [l for l in invoice_entry.lines if l.account_code.startswith("20") and l.debit_credit == DebitCredit.CREDIT]
+        ap_lines = [
+            l for l in invoice_entry.lines if l.account_code.startswith("20") and l.debit_credit == DebitCredit.CREDIT
+        ]
         if ap_lines:
             amount = sum((l.amount for l in ap_lines), Decimal("0.00"))
             vendor = ap_lines[0].vendor_id or invoice_entry.lines[0].vendor_id or str(self.rng.choice(self.vendors))
         else:
             amount = invoice_entry.total_debits
             vendor = invoice_entry.lines[0].vendor_id or str(self.rng.choice(self.vendors))
-        pay_id = f"DOC_PAY_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
+        pay_id = f"DOC_PAY_{f'{int(self.rng.integers(0, 0xFFFFFFFF)):08X}'}"
 
         try:
             inv_date = date.fromisoformat(invoice_entry.posting_date)
@@ -393,4 +396,3 @@ class P2PCycleGenerator:
             business_cycle="P2P",
             lines=lines,
         )
-

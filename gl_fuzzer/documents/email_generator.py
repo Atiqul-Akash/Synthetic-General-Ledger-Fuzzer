@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-import re
-from typing import Any, Dict, List, Optional
 import email.message
+import re
+from pathlib import Path
+from typing import Any
 
 from gl_fuzzer.documents.models import DocumentArtifactType, SyntheticDocumentResult
 
@@ -138,7 +138,11 @@ class EmailThreadGenerator:
             if campaign_id:
                 msg["X-Campaign-ID"] = str(campaign_id)
             if last_turn.persuasion_tactic:
-                msg["X-Persuasion-Tactic"] = str(last_turn.persuasion_tactic.value if hasattr(last_turn.persuasion_tactic, "value") else last_turn.persuasion_tactic)
+                msg["X-Persuasion-Tactic"] = str(
+                    last_turn.persuasion_tactic.value
+                    if hasattr(last_turn.persuasion_tactic, "value")
+                    else last_turn.persuasion_tactic
+                )
 
             # Build full nested conversational thread body
             body_parts = [last_turn.message_body, "\n"]
@@ -171,4 +175,3 @@ class EmailThreadGenerator:
         clean = re.sub(r"[^a-zA-Z0-9\s]", "", speaker_name).strip()
         first_token = clean.split()[0].lower() if clean else "user"
         return f"{first_token}@enterprise-corp.com"
-

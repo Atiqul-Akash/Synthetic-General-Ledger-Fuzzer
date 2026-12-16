@@ -1,15 +1,13 @@
 """Tests for Web and Desktop GUIs of the Enterprise General Ledger Fuzzer."""
 
-from decimal import Decimal
-import json
-from pathlib import Path
 import tempfile
 import tkinter as tk
 import unittest
-from unittest.mock import patch, MagicMock
+from decimal import Decimal
+from pathlib import Path
 
-from gl_fuzzer.web_gui import GLAppState, GLWebRequestHandler
 from gl_fuzzer.desktop_gui import DesktopGUI
+from gl_fuzzer.web_gui import GLAppState
 
 
 class TestGLAppState(unittest.TestCase):
@@ -88,7 +86,6 @@ class TestGLAppState(unittest.TestCase):
         self.assertGreater(res["vendor_count"], 0)
         self.assertIn("screening", res)
 
-
     def test_state_remediation(self):
         res = self.state.generate_remediation(rule_name="RULE_WHT_EVASION")
         self.assertIn("vulnerability_title", res)
@@ -112,11 +109,9 @@ class TestGLAppState(unittest.TestCase):
         self.assertEqual(res_nacha["encoding"], "ascii")
 
 
-
-
-
 class TestDesktopGUI(unittest.TestCase):
     """Test suite for native Desktop GUI."""
+
     root = None
     app = None
 
@@ -126,7 +121,7 @@ class TestDesktopGUI(unittest.TestCase):
             cls.root = tk.Tk()
             cls.root.withdraw()
             cls.app = DesktopGUI(cls.root)
-        except Exception as e:
+        except Exception:
             cls.root = None
             cls.app = None
 
@@ -292,4 +287,3 @@ class TestDesktopGUI(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-

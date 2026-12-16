@@ -10,12 +10,10 @@ combine accounts that should never directly interact in legitimate enterprise ac
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import List
-import uuid
 
+from gl_fuzzer.anomalies.base_mutator import BaseAnomalyMutator, MutationContext
 from gl_fuzzer.models.journal import Batch, DebitCredit, DocumentType, JournalEntry, LineItem
 from gl_fuzzer.models.manifest import AnomalyRecord, AnomalyType, SOXControlRef
-from gl_fuzzer.anomalies.base_mutator import BaseAnomalyMutator, MutationContext
 
 
 class AnomalousPairingsMutator(BaseAnomalyMutator):
@@ -23,7 +21,9 @@ class AnomalousPairingsMutator(BaseAnomalyMutator):
 
     anomaly_type = AnomalyType.ANOMALOUS_ACCOUNT_PAIRING
     sox_control = SOXControlRef.GL_SUSPENSE_CONSISTENCY
-    audit_script = "AUDIT-SCRIPT-GL-008: Bipartite graph connection testing between Asset/Expense and prohibited contra accounts"
+    audit_script = (
+        "AUDIT-SCRIPT-GL-008: Bipartite graph connection testing between Asset/Expense and prohibited contra accounts"
+    )
     risk_level = "CRITICAL"
 
     PAIRING_SCENARIOS = [
@@ -61,8 +61,8 @@ class AnomalousPairingsMutator(BaseAnomalyMutator):
         batch: Batch,
         context: MutationContext,
         injection_rate: float = 0.05,
-    ) -> List[AnomalyRecord]:
-        records: List[AnomalyRecord] = []
+    ) -> list[AnomalyRecord]:
+        records: list[AnomalyRecord] = []
         if injection_rate <= 0.0:
             return records
         base_len = getattr(context, "base_entry_count", 0) or len(batch.entries)
@@ -72,7 +72,7 @@ class AnomalousPairingsMutator(BaseAnomalyMutator):
         company_code = batch.entries[0].company_code if batch.entries else "1000"
 
         for _ in range(num_pairings):
-            anomaly_id = f"ANOM_PAIRING_{f"{int(context.rng.integers(0, 0xFFFFFFFF)):08X}"}"
+            anomaly_id = f"ANOM_PAIRING_{f'{int(context.rng.integers(0, 0xFFFFFFFF)):08X}'}"
             scenario = context.rng.choice(self.PAIRING_SCENARIOS)
 
             raw_amt = float(context.rng.uniform(5000.0, 150000.0))
@@ -83,7 +83,7 @@ class AnomalousPairingsMutator(BaseAnomalyMutator):
             p_date_str = p_date.isoformat()
             p_time_str = p_time.strftime("%H:%M:%S")
 
-            entry_id = f"DOC_PAIR_{f"{int(context.rng.integers(0, 0xFFFFFFFF)):08X}"}"
+            entry_id = f"DOC_PAIR_{f'{int(context.rng.integers(0, 0xFFFFFFFF)):08X}'}"
             line1_id = f"{entry_id}-001"
             line2_id = f"{entry_id}-002"
 

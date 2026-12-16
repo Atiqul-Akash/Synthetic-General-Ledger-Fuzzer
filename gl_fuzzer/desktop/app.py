@@ -1,6 +1,7 @@
 """Desktop GUI main application window."""
 
 from __future__ import annotations
+
 """Enterprise General Ledger Fuzzer - Native Desktop GUI (Tkinter/ttk).
 
 Provides a modern, zero-confusion desktop interface for synthesizing GL batches,
@@ -9,32 +10,21 @@ running SOX-404 forensic audit tests, and exporting ERP-ready datasets.
 """
 
 
-from decimal import Decimal
-import json
-import os
-from pathlib import Path
-import random
-import subprocess
-import sys
-import threading
 import tkinter as tk
-from tkinter import ttk, messagebox, filedialog
-from typing import Any, Dict, List, Optional
+from tkinter import ttk
+from typing import Any
 
-from gl_fuzzer.paths import get_app_data_dir
-from gl_fuzzer.web_gui import GLAppState
-
-
-
-from gl_fuzzer.desktop.tabs.tab_synthesis import SynthesisTabMixin
-from gl_fuzzer.desktop.tabs.tab_explorer import ExplorerTabMixin
-from gl_fuzzer.desktop.tabs.tab_audit import AuditTabMixin
-from gl_fuzzer.desktop.tabs.tab_export import ExportTabMixin
-from gl_fuzzer.desktop.tabs.tab_enterprise import EnterpriseTabMixin
-from gl_fuzzer.desktop.tabs.tab_frontier import FrontierTabMixin
 from gl_fuzzer.desktop.tabs.tab_agents import AgentsTabMixin
+from gl_fuzzer.desktop.tabs.tab_audit import AuditTabMixin
+from gl_fuzzer.desktop.tabs.tab_enterprise import EnterpriseTabMixin
+from gl_fuzzer.desktop.tabs.tab_explorer import ExplorerTabMixin
+from gl_fuzzer.desktop.tabs.tab_export import ExportTabMixin
+from gl_fuzzer.desktop.tabs.tab_frontier import FrontierTabMixin
 from gl_fuzzer.desktop.tabs.tab_legacy import LegacyTabMixin
 from gl_fuzzer.desktop.tabs.tab_subledgers import SubledgersTabMixin
+from gl_fuzzer.desktop.tabs.tab_synthesis import SynthesisTabMixin
+from gl_fuzzer.paths import get_app_data_dir
+from gl_fuzzer.web_gui import GLAppState
 
 
 class DesktopGUI(
@@ -58,7 +48,7 @@ class DesktopGUI(
         self.state = GLAppState()
         self.state.output_dir = get_app_data_dir("desktop_gui_output")
         self.state.output_dir.mkdir(parents=True, exist_ok=True)
-        self._entry_by_doc: Dict[str, Any] = {}
+        self._entry_by_doc: dict[str, Any] = {}
         self._search_debounce_job = None
 
         self._configure_styles()
@@ -83,7 +73,9 @@ class DesktopGUI(
         self.style.configure("HeaderSub.TLabel", background="#0f172a", foreground="#94a3b8", font=("Segoe UI", 9))
 
         self.style.configure("Card.TFrame", background="#ffffff", relief="groove")
-        self.style.configure("Accent.TButton", font=("Segoe UI", 10, "bold"), background="#2563eb", foreground="#ffffff")
+        self.style.configure(
+            "Accent.TButton", font=("Segoe UI", 10, "bold"), background="#2563eb", foreground="#ffffff"
+        )
         self.style.configure("Success.TLabel", foreground="#16a34a", font=("Segoe UI", 10, "bold"))
         self.style.configure("Warning.TLabel", foreground="#d97706", font=("Segoe UI", 10, "bold"))
         self.style.configure("Danger.TLabel", foreground="#dc2626", font=("Segoe UI", 10, "bold"))
@@ -159,19 +151,23 @@ class DesktopGUI(
         self._init_legacy_tab()
         self._init_frontiers_ext_tab()
 
-
-
     def _build_status_bar(self):
         status_bar = ttk.Frame(self.root, padding=(12, 4))
         status_bar.pack(fill=tk.X, side=tk.BOTTOM)
 
-        ttk.Label(status_bar, text="Double-Entry Precision: Exact Decimal Cent Arithmetic", style="Muted.TLabel").pack(side=tk.LEFT)
+        ttk.Label(status_bar, text="Double-Entry Precision: Exact Decimal Cent Arithmetic", style="Muted.TLabel").pack(
+            side=tk.LEFT
+        )
         ttk.Label(status_bar, text=" | ", style="Muted.TLabel").pack(side=tk.LEFT)
         ttk.Label(status_bar, text="SOX-404 Compliant Audit Manifests", style="Muted.TLabel").pack(side=tk.LEFT)
         ttk.Label(status_bar, text=" | ", style="Muted.TLabel").pack(side=tk.LEFT)
-        ttk.Label(status_bar, text="Made with <3 by Atiqul-Akash | GitHub: Atiqul-Akash", style="Muted.TLabel").pack(side=tk.LEFT)
+        ttk.Label(status_bar, text="Made with <3 by Atiqul-Akash | GitHub: Atiqul-Akash", style="Muted.TLabel").pack(
+            side=tk.LEFT
+        )
 
-        self.lbl_system_status = ttk.Label(status_bar, text="Status: Ready", font=("Segoe UI", 9, "bold"), foreground="#15803d")
+        self.lbl_system_status = ttk.Label(
+            status_bar, text="Status: Ready", font=("Segoe UI", 9, "bold"), foreground="#15803d"
+        )
         self.lbl_system_status.pack(side=tk.RIGHT)
 
     # =========================================================================

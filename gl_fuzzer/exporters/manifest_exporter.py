@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from typing import Tuple
+
 import pyarrow as pa
 import pyarrow.parquet as pq
 
@@ -16,7 +16,7 @@ class ManifestExporter:
     """Exports GroundTruthManifest with cryptographic SHA-256 seal."""
 
     @classmethod
-    def export_json(cls, manifest: GroundTruthManifest, output_path: str | Path) -> Tuple[Path, str]:
+    def export_json(cls, manifest: GroundTruthManifest, output_path: str | Path) -> tuple[Path, str]:
         """Writes formatted JSON manifest and computes SHA-256 hash."""
         out_path = Path(output_path)
         out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -40,38 +40,44 @@ class ManifestExporter:
         return out_path, manifest_hash
 
     @classmethod
-    def export_parquet(cls, manifest: GroundTruthManifest, output_path: str | Path) -> Tuple[Path, str]:
+    def export_parquet(cls, manifest: GroundTruthManifest, output_path: str | Path) -> tuple[Path, str]:
         """Writes anomaly records to a flat Parquet table for direct ML model evaluation."""
         out_path = Path(output_path)
         out_path.parent.mkdir(parents=True, exist_ok=True)
 
         rows = []
-        for anom in (manifest.anomalies or []):
-            rows.append({
-                "anomaly_id": anom.anomaly_id,
-                "anomaly_type": anom.anomaly_type.value if hasattr(anom.anomaly_type, "value") else str(anom.anomaly_type),
-                "sox_control": anom.sox_control,
-                "audit_script": anom.audit_script,
-                "risk_level": anom.risk_level,
-                "description": anom.description,
-                "affected_entry_ids": ",".join(anom.affected_entry_ids or []),
-                "affected_line_ids": ",".join(anom.affected_line_ids or []),
-                "parameters_json": json.dumps(anom.parameters or {}, default=str),
-                "forensic_indicator": anom.forensic_indicator,
-            })
+        for anom in manifest.anomalies or []:
+            rows.append(
+                {
+                    "anomaly_id": anom.anomaly_id,
+                    "anomaly_type": anom.anomaly_type.value
+                    if hasattr(anom.anomaly_type, "value")
+                    else str(anom.anomaly_type),
+                    "sox_control": anom.sox_control,
+                    "audit_script": anom.audit_script,
+                    "risk_level": anom.risk_level,
+                    "description": anom.description,
+                    "affected_entry_ids": ",".join(anom.affected_entry_ids or []),
+                    "affected_line_ids": ",".join(anom.affected_line_ids or []),
+                    "parameters_json": json.dumps(anom.parameters or {}, default=str),
+                    "forensic_indicator": anom.forensic_indicator,
+                }
+            )
 
-        schema = pa.schema([
-            ("anomaly_id", pa.string()),
-            ("anomaly_type", pa.string()),
-            ("sox_control", pa.string()),
-            ("audit_script", pa.string()),
-            ("risk_level", pa.string()),
-            ("description", pa.string()),
-            ("affected_entry_ids", pa.string()),
-            ("affected_line_ids", pa.string()),
-            ("parameters_json", pa.string()),
-            ("forensic_indicator", pa.string()),
-        ])
+        schema = pa.schema(
+            [
+                ("anomaly_id", pa.string()),
+                ("anomaly_type", pa.string()),
+                ("sox_control", pa.string()),
+                ("audit_script", pa.string()),
+                ("risk_level", pa.string()),
+                ("description", pa.string()),
+                ("affected_entry_ids", pa.string()),
+                ("affected_line_ids", pa.string()),
+                ("parameters_json", pa.string()),
+                ("forensic_indicator", pa.string()),
+            ]
+        )
 
         table = pa.Table.from_pylist(rows, schema=schema)
         pq.write_table(table, out_path, compression="snappy")

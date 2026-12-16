@@ -3,15 +3,14 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
-from decimal import Decimal, ROUND_HALF_UP
-from typing import List, Optional, Union
-import uuid
+from decimal import ROUND_HALF_UP, Decimal
+
 import numpy as np
 
-from gl_fuzzer.models.coa import ChartOfAccounts
-from gl_fuzzer.models.journal import DebitCredit, DocumentType, JournalEntry, LineItem
 from gl_fuzzer.generators.distributions import BusinessCalendar, LogNormalAmountGenerator
 from gl_fuzzer.generators.hawkes_process import CoupledHawkesPointProcess, PaymentTerms
+from gl_fuzzer.models.coa import ChartOfAccounts
+from gl_fuzzer.models.journal import DebitCredit, DocumentType, JournalEntry, LineItem
 
 
 class O2CCycleGenerator:
@@ -21,9 +20,9 @@ class O2CCycleGenerator:
         self,
         coa: ChartOfAccounts,
         calendar: BusinessCalendar,
-        amount_gen: Optional[LogNormalAmountGenerator] = None,
-        rng: Optional[np.random.Generator] = None,
-        hawkes_process: Optional[CoupledHawkesPointProcess] = None,
+        amount_gen: LogNormalAmountGenerator | None = None,
+        rng: np.random.Generator | None = None,
+        hawkes_process: CoupledHawkesPointProcess | None = None,
     ):
         self.coa = coa
         self.calendar = calendar
@@ -43,19 +42,16 @@ class O2CCycleGenerator:
             PaymentTerms.DUE_ON_RECEIPT,
         ]
         terms_probs = [0.55, 0.20, 0.15, 0.07, 0.03]
-        self.customer_terms = {
-            c: self.rng.choice(terms_choices, p=terms_probs)
-            for c in self.customers
-        }
+        self.customer_terms = {c: self.rng.choice(terms_choices, p=terms_probs) for c in self.customers}
 
     def generate_full_o2c_flow(
         self,
         batch_id: str,
         company_code: str = "1000",
-        fixed_amount: Optional[Decimal] = None,
-        fixed_customer: Optional[str] = None,
-        terms: Optional[Union[PaymentTerms, str]] = None,
-    ) -> List[JournalEntry]:
+        fixed_amount: Decimal | None = None,
+        fixed_customer: str | None = None,
+        terms: PaymentTerms | str | None = None,
+    ) -> list[JournalEntry]:
         """Generates a complete 3-stage O2C flow: Goods Issue -> Customer Billing -> Cash Receipt."""
         revenue_amount = fixed_amount if fixed_amount is not None else self.amount_gen.generate()
         customer = fixed_customer if fixed_customer is not None else str(self.rng.choice(self.customers))
@@ -70,7 +66,7 @@ class O2CCycleGenerator:
         gi_date = self.calendar.random_business_date()
         gi_time = self.calendar.normal_business_time()
         gi_dt = f"{gi_date.isoformat()}T{gi_time.isoformat()}Z"
-        gi_id = f"DOC_GI_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
+        gi_id = f"DOC_GI_{f'{int(self.rng.integers(0, 0xFFFFFFFF)):08X}'}"
 
         gi_lines = [
             LineItem(
@@ -121,7 +117,7 @@ class O2CCycleGenerator:
         bill_date = self.calendar.snap_to_weekday(bill_date)
         bill_time = self.calendar.normal_business_time()
         bill_dt = f"{bill_date.isoformat()}T{bill_time.isoformat()}Z"
-        bill_id = f"DOC_BILL_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
+        bill_id = f"DOC_BILL_{f'{int(self.rng.integers(0, 0xFFFFFFFF)):08X}'}"
 
         tax_rate = Decimal("0.06")
         tax_amount = (revenue_amount * tax_rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -192,11 +188,15 @@ class O2CCycleGenerator:
             snap_to_payment_run=False,
             rng=self.rng,
         )
-        raw_pay_date = min(sampled_pay_date, self.calendar.end_date) if sampled_pay_date else min(bill_date + timedelta(days=delay_days), self.calendar.end_date)
+        raw_pay_date = (
+            min(sampled_pay_date, self.calendar.end_date)
+            if sampled_pay_date
+            else min(bill_date + timedelta(days=delay_days), self.calendar.end_date)
+        )
         pay_date = self.calendar.snap_to_weekday(raw_pay_date)
         pay_time = self.calendar.normal_business_time()
         pay_dt = f"{pay_date.isoformat()}T{pay_time.isoformat()}Z"
-        pay_id = f"DOC_CR_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
+        pay_id = f"DOC_CR_{f'{int(self.rng.integers(0, 0xFFFFFFFF)):08X}'}"
 
         pay_lines = [
             LineItem(
@@ -250,10 +250,10 @@ class O2CCycleGenerator:
         self,
         batch_id: str,
         company_code: str = "1000",
-        amount: Optional[Decimal] = None,
-        customer: Optional[str] = None,
-        posting_date: Optional[str] = None,
-        posting_time: Optional[str] = None,
+        amount: Decimal | None = None,
+        customer: str | None = None,
+        posting_date: str | None = None,
+        posting_time: str | None = None,
         user: str = "AUTO_VF01_BATCH",
     ) -> JournalEntry:
         """Generates a standalone customer invoice entry (direct AR vs Revenue)."""
@@ -276,6 +276,7 @@ class O2CCycleGenerator:
             else:
                 try:
                     from datetime import date
+
                     parsed_d = date.fromisoformat(p_date_str)
                     year, month = parsed_d.year, parsed_d.month
                     p_date_str = parsed_d.isoformat()
@@ -283,7 +284,7 @@ class O2CCycleGenerator:
                     year, month = 2026, 1
 
         p_time_str = posting_time if posting_time is not None else self.calendar.normal_business_time().isoformat()
-        entry_id = f"DOC_AR_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
+        entry_id = f"DOC_AR_{f'{int(self.rng.integers(0, 0xFFFFFFFF)):08X}'}"
 
         revenue_accounts = ["40000", "41000"]
         rev_acc = str(self.rng.choice(revenue_accounts))
@@ -341,20 +342,24 @@ class O2CCycleGenerator:
         batch_id: str,
         billing_entry: JournalEntry,
         company_code: str = "1000",
-        terms: Union[PaymentTerms, str] = PaymentTerms.NET_30,
+        terms: PaymentTerms | str = PaymentTerms.NET_30,
     ) -> JournalEntry:
         """Generates matching customer cash receipt document (DZ) for an existing billing document."""
-        ar_lines = [l for l in billing_entry.lines if l.account_code.startswith("11") and l.debit_credit == DebitCredit.DEBIT]
+        ar_lines = [
+            l for l in billing_entry.lines if l.account_code.startswith("11") and l.debit_credit == DebitCredit.DEBIT
+        ]
         if ar_lines:
             amount = sum((l.amount for l in ar_lines), Decimal("0.00"))
-            customer = ar_lines[0].customer_id or billing_entry.lines[0].customer_id or str(self.rng.choice(self.customers))
+            customer = (
+                ar_lines[0].customer_id or billing_entry.lines[0].customer_id or str(self.rng.choice(self.customers))
+            )
             profit_center = ar_lines[0].profit_center or str(self.rng.choice(self.profit_centers))
         else:
             amount = billing_entry.total_credits
             customer = billing_entry.lines[0].customer_id or str(self.rng.choice(self.customers))
             profit_center = str(self.rng.choice(self.profit_centers))
 
-        pay_id = f"DOC_CR_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
+        pay_id = f"DOC_CR_{f'{int(self.rng.integers(0, 0xFFFFFFFF)):08X}'}"
 
         try:
             bill_date = date.fromisoformat(billing_entry.posting_date)
@@ -364,7 +369,11 @@ class O2CCycleGenerator:
                 snap_to_payment_run=False,
                 rng=self.rng,
             )
-            raw_pay_date = min(sampled_pay_date, self.calendar.end_date) if sampled_pay_date else min(bill_date + timedelta(days=delay_days), self.calendar.end_date)
+            raw_pay_date = (
+                min(sampled_pay_date, self.calendar.end_date)
+                if sampled_pay_date
+                else min(bill_date + timedelta(days=delay_days), self.calendar.end_date)
+            )
             pay_date = self.calendar.snap_to_weekday(raw_pay_date)
             doc_date = pay_date.isoformat()
             f_year = pay_date.year

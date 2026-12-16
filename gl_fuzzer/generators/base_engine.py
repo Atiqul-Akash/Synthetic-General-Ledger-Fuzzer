@@ -2,18 +2,17 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from decimal import Decimal
-from typing import Any, List, Optional
-import uuid
+from typing import Any
+
 import numpy as np
 
+from gl_fuzzer.generators.distributions import BusinessCalendar, LogNormalAmountGenerator
+from gl_fuzzer.generators.o2c_cycle import O2CCycleGenerator
+from gl_fuzzer.generators.p2p_cycle import P2PCycleGenerator
+from gl_fuzzer.generators.r2r_cycle import R2RCycleGenerator
 from gl_fuzzer.models.coa import ChartOfAccounts
 from gl_fuzzer.models.journal import Batch, JournalEntry
-from gl_fuzzer.generators.distributions import BusinessCalendar, LogNormalAmountGenerator
-from gl_fuzzer.generators.p2p_cycle import P2PCycleGenerator
-from gl_fuzzer.generators.o2c_cycle import O2CCycleGenerator
-from gl_fuzzer.generators.r2r_cycle import R2RCycleGenerator
 
 
 class BaseSynthesisEngine:
@@ -21,14 +20,14 @@ class BaseSynthesisEngine:
 
     def __init__(
         self,
-        coa: Optional[ChartOfAccounts] = None,
-        seed: Optional[int] = None,
-        company_codes: Optional[List[str]] = None,
-        tax_engine: Optional[Any] = None,
-        inventory: Optional[Any] = None,
-        three_way_match: Optional[Any] = None,
-        sales_fulfillment: Optional[Any] = None,
-        erp_connector: Optional[Any] = None,
+        coa: ChartOfAccounts | None = None,
+        seed: int | None = None,
+        company_codes: list[str] | None = None,
+        tax_engine: Any | None = None,
+        inventory: Any | None = None,
+        three_way_match: Any | None = None,
+        sales_fulfillment: Any | None = None,
+        erp_connector: Any | None = None,
     ):
         self.company_codes = company_codes or ["1000", "2000", "3000"]
         if erp_connector is not None:
@@ -54,17 +53,17 @@ class BaseSynthesisEngine:
 
     def generate_batch(
         self,
-        batch_id: Optional[str] = None,
+        batch_id: str | None = None,
         target_entry_count: int = 100,
-        company_code: Optional[str] = None,
-        created_at: Optional[str] = None,
+        company_code: str | None = None,
+        created_at: str | None = None,
     ) -> Batch:
         """Generates a batch of valid, balanced journal entries across all standard accounting cycles."""
         b_id = batch_id or f"BATCH_{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"
         cmp = company_code or str(self.rng.choice(self.company_codes))
         now_iso = created_at or f"{self.calendar.start_date.isoformat()}T00:00:00Z"
 
-        entries: List[JournalEntry] = []
+        entries: list[JournalEntry] = []
 
         while len(entries) < target_entry_count:
             # Accounting cycle distribution: ~45% P2P, ~45% O2C, ~10% R2R
@@ -167,7 +166,7 @@ class BaseSynthesisEngine:
             entries=batch_entries,
         )
 
-    def generate_multiple_batches(self, num_batches: int = 5, entries_per_batch: int = 200) -> List[Batch]:
+    def generate_multiple_batches(self, num_batches: int = 5, entries_per_batch: int = 200) -> list[Batch]:
         """Generates multiple sequential batches."""
         batches = []
         for i in range(num_batches):

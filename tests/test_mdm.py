@@ -1,9 +1,7 @@
 """Tests for Master Data Management (MDM) fuzzing and integrity screening."""
 
-import pytest
-
-from gl_fuzzer.mdm.models import MDMAnomalyType
 from gl_fuzzer.mdm.engine import MasterDataManager
+from gl_fuzzer.mdm.models import MDMAnomalyType
 
 
 def test_master_data_initialization():

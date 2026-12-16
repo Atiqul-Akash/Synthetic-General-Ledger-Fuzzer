@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Optional
 
 from gl_fuzzer.models.journal import JournalEntry
 
@@ -42,13 +41,14 @@ class TargetPostResult:
 class PostgresLedgerTarget:
     """PostgreSQL target supporting live psycopg connections or deterministic constraint simulation."""
 
-    def __init__(self, dsn: Optional[str] = None) -> None:
+    def __init__(self, dsn: str | None = None) -> None:
         self.dsn = dsn
         self._seen_keys: set[tuple[str, int, str]] = set()
         self._conn = None
         if dsn:
             try:
                 import psycopg  # type: ignore[import-untyped]
+
                 self._conn = psycopg.connect(dsn)
             except Exception:
                 self._conn = None

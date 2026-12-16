@@ -3,28 +3,27 @@
 from __future__ import annotations
 
 import concurrent.futures
-from datetime import datetime, timezone
-from decimal import Decimal
 import math
 import os
-from pathlib import Path
 import time
-from typing import Any, Dict, List, Optional
 import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 
 from gl_fuzzer.generators.base_engine import BaseSynthesisEngine
-from gl_fuzzer.models.journal import Batch, JournalEntry, LineItem
+from gl_fuzzer.models.journal import Batch, JournalEntry
 
 
 def _worker_generate_chunk(
     worker_id: int,
     chunk_count: int,
     worker_seed: int,
-    company_code: Optional[str] = None,
-) -> List[JournalEntry]:
+    company_code: str | None = None,
+) -> list[JournalEntry]:
     """Top-level module function safe for Windows spawn process start."""
     engine = BaseSynthesisEngine(seed=worker_seed)
     batch_id = f"WORKER_{worker_id}_{uuid.uuid4().hex[:6]}"
@@ -41,18 +40,14 @@ def _worker_write_parquet_partition(
     chunk_count: int,
     worker_seed: int,
     partition_path_str: str,
-    company_code: Optional[str] = None,
+    company_code: str | None = None,
 ) -> str:
     """Worker function that synthesizes and writes Parquet directly to disk (zero-copy IPC)."""
     from gl_fuzzer.exporters.parquet_exporter import ParquetGLExporter
 
     entries = _worker_generate_chunk(worker_id, chunk_count, worker_seed, company_code)
 
-    rows = [
-        ParquetGLExporter.to_gl_row(entry, line)
-        for entry in entries
-        for line in entry.lines
-    ]
+    rows = [ParquetGLExporter.to_gl_row(entry, line) for entry in entries for line in entry.lines]
 
     if rows:
         table = pa.Table.from_pylist(rows, schema=ParquetGLExporter.GL_SCHEMA)
@@ -68,7 +63,7 @@ class MultiCoreSynthesisEngine:
 
     def __init__(
         self,
-        max_workers: Optional[int] = None,
+        max_workers: int | None = None,
         base_seed: int = 42,
     ):
         detected_cpus = os.cpu_count() or 4
@@ -78,7 +73,7 @@ class MultiCoreSynthesisEngine:
     def generate(
         self,
         target_entry_count: int = 1000,
-        company_code: Optional[str] = None,
+        company_code: str | None = None,
     ) -> Batch:
         """Generates entries in parallel across all CPU cores, merging into a single Batch."""
         if target_entry_count <= 0:
@@ -88,7 +83,7 @@ class MultiCoreSynthesisEngine:
         workers = min(self.max_workers, target_entry_count)
         chunk_size = math.ceil(target_entry_count / workers)
 
-        chunks: List[int] = []
+        chunks: list[int] = []
         remaining = target_entry_count
         for _ in range(workers):
             count = min(chunk_size, remaining)
@@ -96,7 +91,7 @@ class MultiCoreSynthesisEngine:
                 chunks.append(count)
                 remaining -= count
 
-        all_entries: List[JournalEntry] = []
+        all_entries: list[JournalEntry] = []
 
         with concurrent.futures.ProcessPoolExecutor(max_workers=len(chunks)) as executor:
             futures = []
@@ -134,8 +129,8 @@ class MultiCoreSynthesisEngine:
         target_entry_count: int,
         output_dir: Path,
         filename_prefix: str = "partition",
-        company_code: Optional[str] = None,
-    ) -> List[Path]:
+        company_code: str | None = None,
+    ) -> list[Path]:
         """Generates partitioned Parquet files directly across workers."""
         output_dir = Path(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
@@ -143,7 +138,7 @@ class MultiCoreSynthesisEngine:
         workers = min(self.max_workers, max(1, target_entry_count))
         chunk_size = math.ceil(target_entry_count / workers)
 
-        chunks: List[int] = []
+        chunks: list[int] = []
         remaining = target_entry_count
         for _ in range(workers):
             count = min(chunk_size, remaining)
@@ -151,7 +146,7 @@ class MultiCoreSynthesisEngine:
                 chunks.append(count)
                 remaining -= count
 
-        partition_paths: List[Path] = []
+        partition_paths: list[Path] = []
 
         with concurrent.futures.ProcessPoolExecutor(max_workers=len(chunks)) as executor:
             futures = []
@@ -174,7 +169,7 @@ class MultiCoreSynthesisEngine:
 
         return partition_paths
 
-    def benchmark(self, entry_count: int = 2000) -> Dict[str, Any]:
+    def benchmark(self, entry_count: int = 2000) -> dict[str, Any]:
         """Runs single-core vs multi-core benchmark to evaluate scaling speedup."""
         # 1. Single core baseline
         t0 = time.perf_counter()

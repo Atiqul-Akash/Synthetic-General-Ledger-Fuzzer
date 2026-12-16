@@ -1,14 +1,12 @@
 """Unit tests for Streaming Parquet Exporter and Chunked Synthesis Engine."""
 
 from decimal import Decimal
-from pathlib import Path
-import pyarrow.parquet as pq
-import pytest
 
-from gl_fuzzer.models.coa import ChartOfAccounts
-from gl_fuzzer.models.journal import DebitCredit, DocumentType, JournalEntry, LineItem
+import pyarrow.parquet as pq
+
 from gl_fuzzer.exporters.streaming_parquet import StreamingParquetExporter
 from gl_fuzzer.generators.streaming_engine import ChunkedSynthesisEngine
+from gl_fuzzer.models.journal import DebitCredit, JournalEntry, LineItem
 
 
 def _create_dummy_entry(entry_id: str, amount: Decimal = Decimal("100.00")) -> JournalEntry:

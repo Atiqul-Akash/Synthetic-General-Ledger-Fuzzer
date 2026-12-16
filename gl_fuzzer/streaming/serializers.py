@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Dict
+
+from gl_fuzzer.exporters.acdoca_exporter import SAPACDOCAExporter
 from gl_fuzzer.models.journal import JournalEntry
 from gl_fuzzer.models.manifest import AnomalyRecord
-from gl_fuzzer.exporters.acdoca_exporter import SAPACDOCAExporter
 
 
 class JSONSerializer:

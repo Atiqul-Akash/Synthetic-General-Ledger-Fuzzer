@@ -1,6 +1,7 @@
 """Desktop GUI ExplorerTabMixin."""
 
 from __future__ import annotations
+
 """Enterprise General Ledger Fuzzer - Native Desktop GUI (Tkinter/ttk).
 
 Provides a modern, zero-confusion desktop interface for synthesizing GL batches,
@@ -9,22 +10,8 @@ running SOX-404 forensic audit tests, and exporting ERP-ready datasets.
 """
 
 
-from decimal import Decimal
-import json
-import os
-from pathlib import Path
-import random
-import subprocess
-import sys
-import threading
 import tkinter as tk
-from tkinter import ttk, messagebox, filedialog
-from typing import Any, Dict, List, Optional
-
-from gl_fuzzer.paths import get_app_data_dir
-from gl_fuzzer.web_gui import GLAppState
-
-
+from tkinter import ttk
 
 
 class ExplorerTabMixin:
@@ -36,14 +23,26 @@ class ExplorerTabMixin:
         # Cycle filter
         ttk.Label(filter_bar, text="Business Cycle:", font=("Segoe UI", 9, "bold")).pack(side=tk.LEFT, padx=(0, 4))
         self.filter_cycle_var = tk.StringVar(value="ALL")
-        cycle_combo = ttk.Combobox(filter_bar, textvariable=self.filter_cycle_var, values=["ALL", "P2P", "O2C", "R2R"], state="readonly", width=8)
+        cycle_combo = ttk.Combobox(
+            filter_bar,
+            textvariable=self.filter_cycle_var,
+            values=["ALL", "P2P", "O2C", "R2R"],
+            state="readonly",
+            width=8,
+        )
         cycle_combo.pack(side=tk.LEFT, padx=(0, 12))
         cycle_combo.bind("<<ComboboxSelected>>", lambda e: self._filter_entries())
 
         # Anomaly Status filter
         ttk.Label(filter_bar, text="Status:", font=("Segoe UI", 9, "bold")).pack(side=tk.LEFT, padx=(0, 4))
         self.filter_status_var = tk.StringVar(value="ALL")
-        status_combo = ttk.Combobox(filter_bar, textvariable=self.filter_status_var, values=["ALL", "Clean Only", "Anomalies Only"], state="readonly", width=14)
+        status_combo = ttk.Combobox(
+            filter_bar,
+            textvariable=self.filter_status_var,
+            values=["ALL", "Clean Only", "Anomalies Only"],
+            state="readonly",
+            width=14,
+        )
         status_combo.pack(side=tk.LEFT, padx=(0, 12))
         status_combo.bind("<<ComboboxSelected>>", lambda e: self._filter_entries())
 
@@ -70,7 +69,9 @@ class ExplorerTabMixin:
         paned.pack(fill=tk.BOTH, expand=True)
 
         # Top Frame: Entries Table
-        top_frame = ttk.LabelFrame(paned, text="Journal Entry Headers (Click row to inspect double-entry debit/credit voucher)", padding=4)
+        top_frame = ttk.LabelFrame(
+            paned, text="Journal Entry Headers (Click row to inspect double-entry debit/credit voucher)", padding=4
+        )
         paned.add(top_frame, weight=3)
 
         columns = ("doc_num", "cycle", "doc_type", "date", "time", "user", "debits", "credits", "balanced", "anomaly")
@@ -106,10 +107,21 @@ class ExplorerTabMixin:
         self.tree_entries.bind("<<TreeviewSelect>>", self._on_entry_selected)
 
         # Bottom Frame: Voucher Line Items Table
-        bottom_frame = ttk.LabelFrame(paned, text="Selected Voucher Double-Entry Lines (Strict Cent-Balanced Verification)", padding=4)
+        bottom_frame = ttk.LabelFrame(
+            paned, text="Selected Voucher Double-Entry Lines (Strict Cent-Balanced Verification)", padding=4
+        )
         paned.add(bottom_frame, weight=2)
 
-        line_cols = ("line_num", "account_code", "account_name", "dc", "amount", "posting_key", "entity_party", "line_text")
+        line_cols = (
+            "line_num",
+            "account_code",
+            "account_name",
+            "dc",
+            "amount",
+            "posting_key",
+            "entity_party",
+            "line_text",
+        )
         self.tree_lines = ttk.Treeview(bottom_frame, columns=line_cols, show="headings", selectmode="browse")
 
         self.tree_lines.heading("line_num", text="Line #")

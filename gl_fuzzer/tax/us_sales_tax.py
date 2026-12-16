@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from decimal import Decimal, ROUND_HALF_UP
-from typing import Dict, Optional, Tuple
 import uuid
+from decimal import ROUND_HALF_UP, Decimal
 
 from gl_fuzzer.models.journal import DebitCredit, LineItem
 from gl_fuzzer.tax.models import (
@@ -19,24 +18,58 @@ class USSalesTaxEngine:
     """US state-by-state economic nexus and sales/use tax engine."""
 
     # 50 States + DC baseline + average local sales tax rates (2026 combined benchmarks)
-    STATE_RATES: Dict[str, Decimal] = {
-        "AL": Decimal("0.0924"), "AK": Decimal("0.0176"), "AZ": Decimal("0.0840"),
-        "AR": Decimal("0.0947"), "CA": Decimal("0.0868"), "CO": Decimal("0.0772"),
-        "CT": Decimal("0.0635"), "DE": Decimal("0.0000"), "DC": Decimal("0.0600"),
-        "FL": Decimal("0.0705"), "GA": Decimal("0.0732"), "HI": Decimal("0.0444"),
-        "ID": Decimal("0.0602"), "IL": Decimal("0.0881"), "IN": Decimal("0.0700"),
-        "IA": Decimal("0.0694"), "KS": Decimal("0.0868"), "KY": Decimal("0.0600"),
-        "LA": Decimal("0.0955"), "ME": Decimal("0.0550"), "MD": Decimal("0.0600"),
-        "MA": Decimal("0.0625"), "MI": Decimal("0.0600"), "MN": Decimal("0.0749"),
-        "MS": Decimal("0.0707"), "MO": Decimal("0.0829"), "MT": Decimal("0.0000"),
-        "NE": Decimal("0.0694"), "NV": Decimal("0.0823"), "NH": Decimal("0.0000"),
-        "NJ": Decimal("0.0663"), "NM": Decimal("0.0772"), "NY": Decimal("0.0852"),
-        "NC": Decimal("0.0698"), "ND": Decimal("0.0696"), "OH": Decimal("0.0725"),
-        "OK": Decimal("0.0898"), "OR": Decimal("0.0000"), "PA": Decimal("0.0600"),
-        "RI": Decimal("0.0700"), "SC": Decimal("0.0744"), "SD": Decimal("0.0640"),
-        "TN": Decimal("0.0955"), "TX": Decimal("0.0825"), "UT": Decimal("0.0719"),
-        "VT": Decimal("0.0624"), "VA": Decimal("0.0575"), "WA": Decimal("0.0938"),
-        "WV": Decimal("0.0655"), "WI": Decimal("0.0543"), "WY": Decimal("0.0536"),
+    STATE_RATES: dict[str, Decimal] = {
+        "AL": Decimal("0.0924"),
+        "AK": Decimal("0.0176"),
+        "AZ": Decimal("0.0840"),
+        "AR": Decimal("0.0947"),
+        "CA": Decimal("0.0868"),
+        "CO": Decimal("0.0772"),
+        "CT": Decimal("0.0635"),
+        "DE": Decimal("0.0000"),
+        "DC": Decimal("0.0600"),
+        "FL": Decimal("0.0705"),
+        "GA": Decimal("0.0732"),
+        "HI": Decimal("0.0444"),
+        "ID": Decimal("0.0602"),
+        "IL": Decimal("0.0881"),
+        "IN": Decimal("0.0700"),
+        "IA": Decimal("0.0694"),
+        "KS": Decimal("0.0868"),
+        "KY": Decimal("0.0600"),
+        "LA": Decimal("0.0955"),
+        "ME": Decimal("0.0550"),
+        "MD": Decimal("0.0600"),
+        "MA": Decimal("0.0625"),
+        "MI": Decimal("0.0600"),
+        "MN": Decimal("0.0749"),
+        "MS": Decimal("0.0707"),
+        "MO": Decimal("0.0829"),
+        "MT": Decimal("0.0000"),
+        "NE": Decimal("0.0694"),
+        "NV": Decimal("0.0823"),
+        "NH": Decimal("0.0000"),
+        "NJ": Decimal("0.0663"),
+        "NM": Decimal("0.0772"),
+        "NY": Decimal("0.0852"),
+        "NC": Decimal("0.0698"),
+        "ND": Decimal("0.0696"),
+        "OH": Decimal("0.0725"),
+        "OK": Decimal("0.0898"),
+        "OR": Decimal("0.0000"),
+        "PA": Decimal("0.0600"),
+        "RI": Decimal("0.0700"),
+        "SC": Decimal("0.0744"),
+        "SD": Decimal("0.0640"),
+        "TN": Decimal("0.0955"),
+        "TX": Decimal("0.0825"),
+        "UT": Decimal("0.0719"),
+        "VT": Decimal("0.0624"),
+        "VA": Decimal("0.0575"),
+        "WA": Decimal("0.0938"),
+        "WV": Decimal("0.0655"),
+        "WI": Decimal("0.0543"),
+        "WY": Decimal("0.0536"),
     }
 
     # Economic nexus thresholds: annual revenue $100k or 200 transactions
@@ -53,7 +86,7 @@ class USSalesTaxEngine:
     def calculate_sales_tax(
         self,
         base_amount: Decimal,
-        state_code: Optional[str] = None,
+        state_code: str | None = None,
         exemption: TaxExemptionReason = TaxExemptionReason.NONE,
         is_purchase: bool = False,
     ) -> TaxCalculationResult:
@@ -139,10 +172,10 @@ class USSalesTaxEngine:
     def calculate_use_tax_accrual(
         self,
         base_amount: Decimal,
-        state_code: Optional[str] = None,
+        state_code: str | None = None,
     ) -> TaxCalculationResult:
         """Calculates out-of-state vendor purchase Use Tax accrual.
-        
+
         Generates balanced self-assessed double-entry wash legs:
         Dr Use Tax Receivable (13100) / Cr Use Tax Payable (22300).
         """

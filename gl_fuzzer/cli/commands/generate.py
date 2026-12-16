@@ -2,120 +2,107 @@
 
 from __future__ import annotations
 
+import time
 from collections import Counter
 from datetime import datetime, timezone
-from decimal import Decimal
-import json
-import multiprocessing
-import os
 from pathlib import Path
-import time
-from typing import Optional
-import pyarrow.parquet as pq
+
+import typer
 from rich.panel import Panel
 from rich.table import Table
-import typer
 
-from gl_fuzzer.models.coa import ChartOfAccounts
-from gl_fuzzer.models.journal import Batch, DebitCredit, DocumentType, JournalEntry, LineItem
-from gl_fuzzer.models.manifest import GroundTruthManifest
-from gl_fuzzer.generators.base_engine import BaseSynthesisEngine
 from gl_fuzzer.anomalies.pipeline import AnomalyPipeline
-from gl_fuzzer.verification.invariants import InvariantVerifier
-from gl_fuzzer.verification.audit_metrics import ForensicAuditEvaluator
-from gl_fuzzer.exporters.parquet_exporter import ParquetGLExporter
-from gl_fuzzer.exporters.csv_exporter import CSVGLExporter
-from gl_fuzzer.exporters.sap_bseg_exporter import SAPBSEGExporter
-from gl_fuzzer.exporters.manifest_exporter import ManifestExporter
-from gl_fuzzer.exporters.acdoca_exporter import SAPACDOCAExporter
-from gl_fuzzer.exporters.streaming_parquet import StreamingParquetExporter
-from gl_fuzzer.generators.streaming_engine import ChunkedSynthesisEngine
-from gl_fuzzer.tax import TaxJurisdiction, TaxLocalizationEngine
+from gl_fuzzer.cli.app import app, console
+from gl_fuzzer.cli.commands.audit import _load_entries_from_file
 from gl_fuzzer.connectors import (
-    ERPConnectionConfig,
     MockERPConnector,
     ODataV4Connector,
     OracleRESTConnector,
     SAPRFCConnector,
+)
+from gl_fuzzer.exporters import (
+    D365Exporter,
+    NetSuiteExporter,
+    OracleFCExporter,
+    WorkdayExporter,
+)
+from gl_fuzzer.exporters.acdoca_exporter import SAPACDOCAExporter
+from gl_fuzzer.exporters.csv_exporter import CSVGLExporter
+from gl_fuzzer.exporters.manifest_exporter import ManifestExporter
+from gl_fuzzer.exporters.parquet_exporter import ParquetGLExporter
+from gl_fuzzer.exporters.sap_bseg_exporter import SAPBSEGExporter
+from gl_fuzzer.generators.base_engine import BaseSynthesisEngine
+from gl_fuzzer.generators.parallel_engine import MultiCoreSynthesisEngine
+from gl_fuzzer.generators.streaming_engine import ChunkedSynthesisEngine
+from gl_fuzzer.ml_generative import GaussianCopulaSynthesizer, TabularVAESynthesizer
+from gl_fuzzer.models.coa import ChartOfAccounts
+from gl_fuzzer.models.journal import Batch, DocumentType
+from gl_fuzzer.models.manifest import GroundTruthManifest
+from gl_fuzzer.streaming import (
+    EventHubGLPublisher,
+    KafkaGLPublisher,
+    KinesisGLPublisher,
 )
 from gl_fuzzer.subledgers import (
     SalesOrderFulfillmentEngine,
     ThreeWayMatchingEngine,
     WarehouseInventory,
 )
-from gl_fuzzer.streaming import (
-    EventHubGLPublisher,
-    KafkaGLPublisher,
-    KinesisGLPublisher,
-)
-from gl_fuzzer.fuzzing import (
-    FuzzingCampaign,
-    MockEnterpriseERPApplication,
-    RelationalLedgerTarget,
-)
-from gl_fuzzer.agents import (
-    AgentPersona,
-    AuditorDeceptionAgent,
-    CollusiveVendorAgent,
-    ExecutivePretextAgent,
-    MultiTurnDialogueSimulator,
-    PersuasionTactic,
-)
-from gl_fuzzer.documents.email_generator import EmailThreadGenerator
-from gl_fuzzer.legacy_protocols import (
-    EDIEngine,
-    LegacyProtocolType,
-    MainframeEngine,
-    ProtocolFuzzAnomaly,
-)
-from gl_fuzzer.generators.parallel_engine import MultiCoreSynthesisEngine
-from gl_fuzzer.ml_generative import GaussianCopulaSynthesizer, TabularVAESynthesizer
-from gl_fuzzer.exporters import (
-    WorkdayExporter,
-    D365Exporter,
-    NetSuiteExporter,
-    OracleFCExporter,
-)
-from gl_fuzzer.dlt import (
-    MerkleLedger,
-    FabricLedgerSimulator,
-    EVMSmartContractSimulator,
-    RWSetVersionConflict,
-)
-from gl_fuzzer.subledgers.fixed_assets import FixedAssetSubledger, AssetClass
-from gl_fuzzer.subledgers.treasury import TreasurySubledger, FacilityType
 from gl_fuzzer.subledgers.fx_revaluation import ForeignCurrencyValuationEngine
+from gl_fuzzer.tax import TaxJurisdiction, TaxLocalizationEngine
+from gl_fuzzer.verification.invariants import InvariantVerifier
 
-
-
-from gl_fuzzer.cli.app import app, console
 
 @app.command()
 def generate(
     count: int = typer.Option(1000, "--count", "-n", help="Target number of baseline journal entries to synthesize"),
     anomaly_rate: float = typer.Option(0.05, "--anomaly-rate", "-r", help="Target anomaly injection rate (0.0 to 1.0)"),
-    seed: Optional[int] = typer.Option(42, "--seed", "-s", help="Random seed for reproducible generation"),
+    seed: int | None = typer.Option(42, "--seed", "-s", help="Random seed for reproducible generation"),
     out_dir: Path = typer.Option(Path("./output"), "--out-dir", "-o", help="Directory for exported artifacts"),
-    export_formats: str = typer.Option("parquet,csv,sap", "--export-formats", "-f", help="Comma-separated formats: parquet,csv,sap,acdoca"),
-    acdoca: bool = typer.Option(False, "--acdoca", help="Export SAP S/4HANA Universal Journal (ACDOCA) 44-column format"),
-    multi_currency: bool = typer.Option(False, "--multi-currency", help="Enable ASC 830 / IAS 21 multi-currency triangulation"),
-    seasonality: bool = typer.Option(False, "--seasonality", help="Enable macro-economic quarter-end hockey stick and seasonality"),
-    stream_chunks: Optional[int] = typer.Option(None, "--stream-chunks", help="Stream generation in chunks to bound RAM usage"),
-    tax_jurisdiction: Optional[str] = typer.Option(None, "--tax-jurisdiction", help="Tax jurisdiction: US_CA, US_TX, US_NY, EU_DE, EU_FR, UK, IN_GST, GLOBAL"),
-    enable_wht: bool = typer.Option(False, "--enable-wht", help="Enable Withholding Tax (WHT) statutory deduction on disbursements"),
-    enable_subledgers: bool = typer.Option(False, "--enable-subledgers", help="Enable stateful warehouse inventory and 3-way matching engine"),
-    erp_sync: Optional[str] = typer.Option(None, "--erp-sync", help="Sync with ERP before generation: mock, odata, rfc, oracle"),
-    stream_target: Optional[str] = typer.Option(None, "--stream-target", help="Real-time streaming target: kafka, kinesis, eventhub"),
+    export_formats: str = typer.Option(
+        "parquet,csv,sap", "--export-formats", "-f", help="Comma-separated formats: parquet,csv,sap,acdoca"
+    ),
+    acdoca: bool = typer.Option(
+        False, "--acdoca", help="Export SAP S/4HANA Universal Journal (ACDOCA) 44-column format"
+    ),
+    multi_currency: bool = typer.Option(
+        False, "--multi-currency", help="Enable ASC 830 / IAS 21 multi-currency triangulation"
+    ),
+    seasonality: bool = typer.Option(
+        False, "--seasonality", help="Enable macro-economic quarter-end hockey stick and seasonality"
+    ),
+    stream_chunks: int | None = typer.Option(
+        None, "--stream-chunks", help="Stream generation in chunks to bound RAM usage"
+    ),
+    tax_jurisdiction: str | None = typer.Option(
+        None, "--tax-jurisdiction", help="Tax jurisdiction: US_CA, US_TX, US_NY, EU_DE, EU_FR, UK, IN_GST, GLOBAL"
+    ),
+    enable_wht: bool = typer.Option(
+        False, "--enable-wht", help="Enable Withholding Tax (WHT) statutory deduction on disbursements"
+    ),
+    enable_subledgers: bool = typer.Option(
+        False, "--enable-subledgers", help="Enable stateful warehouse inventory and 3-way matching engine"
+    ),
+    erp_sync: str | None = typer.Option(
+        None, "--erp-sync", help="Sync with ERP before generation: mock, odata, rfc, oracle"
+    ),
+    stream_target: str | None = typer.Option(
+        None, "--stream-target", help="Real-time streaming target: kafka, kinesis, eventhub"
+    ),
     stream_topic: str = typer.Option("gl.transactions.v1", "--stream-topic", help="Streaming topic name"),
-    stream_rate: Optional[int] = typer.Option(None, "--stream-rate", help="Max streaming rate in events per second"),
-    fagl_fcv: bool = typer.Option(False, "--fagl-fcv", help="Run SAP FAGL_FCV month-end foreign currency valuation and Day-1 reversal runs"),
+    stream_rate: int | None = typer.Option(None, "--stream-rate", help="Max streaming rate in events per second"),
+    fagl_fcv: bool = typer.Option(
+        False, "--fagl-fcv", help="Run SAP FAGL_FCV month-end foreign currency valuation and Day-1 reversal runs"
+    ),
 ):
     """Synthesizes balanced GL batches, injects calibrated micro-anomalies, and exports dual artifacts."""
-    console.print(Panel.fit(
-        "[bold cyan]Synthetic General Ledger Fuzzer v0.7.0[/bold cyan]\n"
-        "[dim]Double-Entry Synthesis & Calibrated Anomaly Engine[/dim]\n"
-        "[italic magenta]Made with <3 by Atiqul-Akash | GitHub: Atiqul-Akash[/italic magenta]"
-    ))
+    console.print(
+        Panel.fit(
+            "[bold cyan]Synthetic General Ledger Fuzzer v0.7.0[/bold cyan]\n"
+            "[dim]Double-Entry Synthesis & Calibrated Anomaly Engine[/dim]\n"
+            "[italic magenta]Made with <3 by Atiqul-Akash | GitHub: Atiqul-Akash[/italic magenta]"
+        )
+    )
 
     start_time = time.perf_counter()
     coa = ChartOfAccounts.create_default()
@@ -166,7 +153,9 @@ def generate(
         stream_pub.connect()
 
     if multi_currency or seasonality or stream_chunks or stream_pub:
-        console.print(f"[green][Step 1] Synthesizing {count:,} baseline journal entries via Chunked Engine (Multi-Currency={multi_currency}, Seasonality={seasonality})...[/green]")
+        console.print(
+            f"[green][Step 1] Synthesizing {count:,} baseline journal entries via Chunked Engine (Multi-Currency={multi_currency}, Seasonality={seasonality})...[/green]"
+        )
         engine = ChunkedSynthesisEngine(
             coa=coa,
             seed=seed,
@@ -196,7 +185,11 @@ def generate(
 
         batch_entries.sort(key=lambda e: (e.posting_date, getattr(e, "entry_time", "00:00:00") or "00:00:00"))
         batch_id = f"BATCH_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}"
-        batch = Batch(batch_id=batch_id, created_at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"), entries=batch_entries)
+        batch = Batch(
+            batch_id=batch_id,
+            created_at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+            entries=batch_entries,
+        )
     else:
         engine = BaseSynthesisEngine(
             coa=coa,
@@ -207,11 +200,15 @@ def generate(
             sales_fulfillment=sales_ful,
             erp_connector=erp_conn,
         )
-        console.print(f"[green][Step 1] Synthesizing {count:,} clean baseline journal entries across P2P, O2C, and R2R...[/green]")
+        console.print(
+            f"[green][Step 1] Synthesizing {count:,} clean baseline journal entries across P2P, O2C, and R2R...[/green]"
+        )
         batch_id = f"BATCH_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}"
         batch = engine.generate_batch(batch_id=batch_id, target_entry_count=count)
 
-        console.print(f"[yellow][Step 2] Injecting calibrated micro-anomalies at target rate {anomaly_rate:.1%}...[/yellow]")
+        console.print(
+            f"[yellow][Step 2] Injecting calibrated micro-anomalies at target rate {anomaly_rate:.1%}...[/yellow]"
+        )
         pipeline = AnomalyPipeline(coa=coa, seed=seed)
         anomaly_records = pipeline.inject_anomalies(batch=batch, overall_anomaly_rate=anomaly_rate)
 
@@ -223,6 +220,7 @@ def generate(
                     tax_eng.wht_engine.apply_wht_to_payment_entry(entry)
         else:
             from gl_fuzzer.tax.withholding import WithholdingTaxEngine
+
             wht_engine = WithholdingTaxEngine()
             for entry in batch.entries:
                 if entry.document_type == DocumentType.KZ:
@@ -232,22 +230,30 @@ def generate(
     if fagl_fcv:
         console.print("[cyan][FCV] Running SAP FAGL_FCV Foreign Currency Valuation across open items...[/cyan]")
         fcv_engine = ForeignCurrencyValuationEngine(coa=coa, seed=seed)
-        fcv_entries = fcv_engine.generate_synthetic_fcv_run(batch_id=batch.batch_id, company_code="1000", post_auto_reversal=True)
+        fcv_entries = fcv_engine.generate_synthetic_fcv_run(
+            batch_id=batch.batch_id, company_code="1000", post_auto_reversal=True
+        )
         batch.entries.extend(fcv_entries)
         batch.entries.sort(key=lambda e: (e.posting_date, getattr(e, "entry_time", "00:00:00") or "00:00:00"))
-        console.print(f"[bold green][PASS] FAGL_FCV Completed:[/bold green] Synthesized {len(fcv_entries)} valuation and Day-1 reversal vouchers.")
+        console.print(
+            f"[bold green][PASS] FAGL_FCV Completed:[/bold green] Synthesized {len(fcv_entries)} valuation and Day-1 reversal vouchers."
+        )
 
     # 3. Mathematical Invariant Verification Gate
     console.print("[blue][Step 3] Invariant Gate: Verifying Debits == Credits across all batches and entries...[/blue]")
     invariant_report = InvariantVerifier.verify_batch(batch)
 
     if not invariant_report.is_globally_balanced or invariant_report.unbalanced_entries_count > 0:
-        console.print(f"[bold red][FAIL] INVARIANT ERROR: Found {invariant_report.unbalanced_entries_count} unbalanced entries![/bold red]")
+        console.print(
+            f"[bold red][FAIL] INVARIANT ERROR: Found {invariant_report.unbalanced_entries_count} unbalanced entries![/bold red]"
+        )
         for v in invariant_report.violations[:5]:
             console.print(f"  - {v.entry_id}: {v.message}")
         raise typer.Exit(code=1)
 
-    console.print(f"[bold green][PASS] Invariant Verified:[/bold green] All {len(batch.entries):,} entries strictly balanced. Total Debits == Total Credits == ${batch.total_debits:,.2f}")
+    console.print(
+        f"[bold green][PASS] Invariant Verified:[/bold green] All {len(batch.entries):,} entries strictly balanced. Total Debits == Total Credits == ${batch.total_debits:,.2f}"
+    )
 
     # 4. Prepare Ground-Truth Manifest
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -332,7 +338,7 @@ def generate(
     summary_table.add_row("Clean Entries", f"{manifest.clean_entries_count:,}")
     summary_table.add_row("Anomalous Entries", f"{manifest.anomalous_entries_count:,}")
     summary_table.add_row("Effective Anomaly Rate", f"{manifest.anomaly_rate:.2%}")
-    summary_table.add_row("Elapsed Time", f"{elapsed:.2f}s ({len(batch.entries)/elapsed:,.0f} entries/s)")
+    summary_table.add_row("Elapsed Time", f"{elapsed:.2f}s ({len(batch.entries) / elapsed:,.0f} entries/s)")
     console.print(summary_table)
 
     # Anomaly Breakdown Table
@@ -351,6 +357,7 @@ def generate(
     for a_name, a_path, a_h in export_summary:
         art_table.add_row(a_name, a_path, a_h)
     console.print(art_table)
+
 
 @app.command()
 def benchmark(
@@ -383,12 +390,17 @@ def benchmark(
     bench_table.add_column("Time Elapsed", justify="right")
     bench_table.add_column("Throughput", justify="right")
 
-    bench_table.add_row("1. Base Synthesis", f"{gen_time:.3f}s", f"{count/gen_time:,.0f} entries/s ({total_lines/gen_time:,.0f} lines/s)")
-    bench_table.add_row("2. Anomaly Injection", f"{fuzz_time:.3f}s", f"{len(records)/fuzz_time:,.0f} anomalies/s")
-    bench_table.add_row("3. Invariant Verification", f"{inv_time:.3f}s", f"{count/inv_time:,.0f} entries/s")
-    bench_table.add_row("Total End-to-End", f"{total_time:.3f}s", f"{count/total_time:,.0f} entries/s")
+    bench_table.add_row(
+        "1. Base Synthesis",
+        f"{gen_time:.3f}s",
+        f"{count / gen_time:,.0f} entries/s ({total_lines / gen_time:,.0f} lines/s)",
+    )
+    bench_table.add_row("2. Anomaly Injection", f"{fuzz_time:.3f}s", f"{len(records) / fuzz_time:,.0f} anomalies/s")
+    bench_table.add_row("3. Invariant Verification", f"{inv_time:.3f}s", f"{count / inv_time:,.0f} entries/s")
+    bench_table.add_row("Total End-to-End", f"{total_time:.3f}s", f"{count / total_time:,.0f} entries/s")
 
     console.print(bench_table)
+
 
 @app.command(name="stream-feed")
 def stream_feed(
@@ -398,10 +410,12 @@ def stream_feed(
     rate: int = typer.Option(50, "--rate", "-r", help="Target streaming speed in events per second"),
 ):
     """Streams transactions from an existing dataset live into Kafka, Kinesis, or Event Hubs."""
-    console.print(Panel.fit(
-        f"[bold magenta]Real-Time Event Streamer -> {target.upper()}[/bold magenta]\n"
-        f"[dim]Streaming Topic: {topic} | Throttle: {rate} events/sec[/dim]"
-    ))
+    console.print(
+        Panel.fit(
+            f"[bold magenta]Real-Time Event Streamer -> {target.upper()}[/bold magenta]\n"
+            f"[dim]Streaming Topic: {topic} | Throttle: {rate} events/sec[/dim]"
+        )
+    )
 
     entries = _load_entries_from_file(dataset)
     console.print(f"[green]Loaded {len(entries):,} journal entries. Connecting publisher...[/green]")
@@ -416,17 +430,24 @@ def stream_feed(
     pub.connect()
     start = time.perf_counter()
 
-    batch = Batch(batch_id="STREAM_FEED", created_at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"), entries=entries)
+    batch = Batch(
+        batch_id="STREAM_FEED",
+        created_at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        entries=entries,
+    )
     res = pub.publish_batch(batch, topic=topic, rate_limit_eps=rate)
 
     elapsed = time.perf_counter() - start
-    console.print(f"[bold green]Stream published successfully! {res.total_published:,} events streamed in {elapsed:.2f}s ({res.publish_rate_eps} eps).[/bold green]")
+    console.print(
+        f"[bold green]Stream published successfully! {res.total_published:,} events streamed in {elapsed:.2f}s ({res.publish_rate_eps} eps).[/bold green]"
+    )
     pub.close()
+
 
 @app.command("multicore-generate")
 def cmd_multicore_generate(
     count: int = typer.Option(2000, "--count", "-n", help="Number of entries to generate across cores"),
-    workers: Optional[int] = typer.Option(None, "--workers", "-w", help="Number of worker processes (default: CPU count)"),
+    workers: int | None = typer.Option(None, "--workers", "-w", help="Number of worker processes (default: CPU count)"),
     out_dir: Path = typer.Option(Path("./gl_output/multicore"), "--out-dir", "-o", help="Output directory"),
     seed: int = typer.Option(42, "--seed", "-s", help="Base seed"),
 ):
@@ -461,9 +482,13 @@ def cmd_multicore_generate(
 @app.command("generative-ml")
 def cmd_generative_ml(
     count: int = typer.Option(100, "--count", "-n", help="Number of synthetic vouchers to generate"),
-    model: str = typer.Option("copula", "--model", "-m", help="Generative model: 'copula' (Gaussian Copula) or 'tvae' (Tabular VAE)"),
+    model: str = typer.Option(
+        "copula", "--model", "-m", help="Generative model: 'copula' (Gaussian Copula) or 'tvae' (Tabular VAE)"
+    ),
     out_dir: Path = typer.Option(Path("./gl_output/generative_ml"), "--out-dir", "-o", help="Output directory"),
-    perturb: bool = typer.Option(False, "--perturb", "-p", help="Perturb latent manifold for adversarial anomaly injection"),
+    perturb: bool = typer.Option(
+        False, "--perturb", "-p", help="Perturb latent manifold for adversarial anomaly injection"
+    ),
     seed: int = typer.Option(42, "--seed", "-s", help="Random seed"),
 ):
     """Generative Tabular Machine Learning simulation (Gaussian Copula / TVAE)."""
@@ -480,7 +505,9 @@ def cmd_generative_ml(
         entries = synthesizer.synthesize_journal_entries(count=count, perturb_latent=perturb)
 
     batch_id = f"ML_{model.upper()}_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}"
-    batch = Batch(batch_id=batch_id, created_at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"), entries=entries)
+    batch = Batch(
+        batch_id=batch_id, created_at=datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"), entries=entries
+    )
 
     csv_path, csv_hash = CSVGLExporter.export(batch.entries, out_dir / f"{batch_id}.csv")
     pq_path, pq_hash = ParquetGLExporter.export(batch.entries, out_dir / f"{batch_id}.parquet")
@@ -524,7 +551,9 @@ def cmd_erp_export(
     elif erp_key in ("oracle", "oracle_fc", "fusion"):
         res = OracleFCExporter.export(batch.entries, out_dir)
     else:
-        console.print(f"[bold red]Unknown ERP target: {erp}. Choose from: workday, d365, netsuite, oracle_fc[/bold red]")
+        console.print(
+            f"[bold red]Unknown ERP target: {erp}. Choose from: workday, d365, netsuite, oracle_fc[/bold red]"
+        )
         raise typer.Exit(1)
 
     table = Table(title=f"[bold green]Exported Artifacts for {erp.upper()}[/bold green]")

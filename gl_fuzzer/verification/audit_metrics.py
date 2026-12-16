@@ -2,23 +2,23 @@
 
 from __future__ import annotations
 
-from collections import defaultdict, Counter
+from collections import Counter, defaultdict
 from datetime import datetime
 from decimal import Decimal
-import math
-from typing import Any, Dict, List, Tuple
+from typing import Any
+
 import numpy as np
 from scipy import stats
 
-from gl_fuzzer.models.journal import DebitCredit, DocumentType, JournalEntry
 from gl_fuzzer.generators.distributions import BenfordDistribution
+from gl_fuzzer.models.journal import DebitCredit, DocumentType, JournalEntry
 
 
 class ForensicAuditEvaluator:
     """Executes SOX 404 and forensic audit screening tests over a general ledger dataset."""
 
     @classmethod
-    def evaluate_benford_compliance(cls, entries: List[JournalEntry]) -> Dict[str, Any]:
+    def evaluate_benford_compliance(cls, entries: list[JournalEntry]) -> dict[str, Any]:
         """Performs first-digit Benford's Law Chi-Square test."""
         digit_counts = defaultdict(int)
         total_digits = 0
@@ -56,14 +56,8 @@ class ForensicAuditEvaluator:
         # Chi-Square test
         chi2_res = stats.chisquare(f_obs=observed_counts, f_exp=expected_counts)
 
-        empirical_pcts = {
-            f"digit_{d}": round(float(digit_counts[d] / total_digits) * 100, 2)
-            for d in range(1, 10)
-        }
-        theoretical_pcts = {
-            f"digit_{d}": round(float(theoretical_probs[d - 1]) * 100, 2)
-            for d in range(1, 10)
-        }
+        empirical_pcts = {f"digit_{d}": round(float(digit_counts[d] / total_digits) * 100, 2) for d in range(1, 10)}
+        theoretical_pcts = {f"digit_{d}": round(float(theoretical_probs[d - 1]) * 100, 2) for d in range(1, 10)}
 
         # Benford anomaly flagged if p-value < 0.05
         is_anomalous = bool(chi2_res.pvalue < 0.05)
@@ -77,17 +71,19 @@ class ForensicAuditEvaluator:
             "is_anomalous": is_anomalous,
             "empirical_percentages": empirical_pcts,
             "theoretical_percentages": theoretical_pcts,
-            "forensic_conclusion": "REJECT_BENFORD_NULL (High probability of data fabrication/anomaly)" if is_anomalous else "ACCEPT_BENFORD_NULL (Natural logarithmic digit distribution)",
+            "forensic_conclusion": "REJECT_BENFORD_NULL (High probability of data fabrication/anomaly)"
+            if is_anomalous
+            else "ACCEPT_BENFORD_NULL (Natural logarithmic digit distribution)",
         }
 
     @classmethod
     def detect_doa_split_clusters(
         cls,
-        entries: List[JournalEntry],
+        entries: list[JournalEntry],
         threshold: Decimal = Decimal("10000.00"),
         lower_bound: Decimal = Decimal("9500.00"),
         window_hours: int = 48,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Detects clusters of payments/invoices to the same vendor just below approval thresholds."""
         # Group candidate items by vendor
         vendor_items = defaultdict(list)
@@ -106,13 +102,15 @@ class ForensicAuditEvaluator:
                             dt = datetime(2026, 1, 1, 0, 0, 0)
                     if dt.tzinfo is not None:
                         dt = dt.replace(tzinfo=None)
-                    vendor_items[line.vendor_id].append({
-                        "entry_id": entry.entry_id,
-                        "line_id": line.line_id,
-                        "amount": str(line.amount),
-                        "timestamp": dt,
-                        "user": entry.created_by,
-                    })
+                    vendor_items[line.vendor_id].append(
+                        {
+                            "entry_id": entry.entry_id,
+                            "line_id": line.line_id,
+                            "amount": str(line.amount),
+                            "timestamp": dt,
+                            "user": entry.created_by,
+                        }
+                    )
 
         flagged_clusters = []
         for vendor, items in vendor_items.items():
@@ -130,25 +128,29 @@ class ForensicAuditEvaluator:
                     unique_entries = set(x["entry_id"] for x in current_cluster)
                     if len(unique_entries) >= 2:
                         tot_amt = sum((Decimal(x["amount"]) for x in current_cluster), Decimal("0.00"))
-                        flagged_clusters.append({
-                            "vendor": vendor,
-                            "cluster_size": len(current_cluster),
-                            "total_amount": str(tot_amt),
-                            "entry_ids": list(unique_entries),
-                            "users": list(set(x["user"] for x in current_cluster)),
-                        })
+                        flagged_clusters.append(
+                            {
+                                "vendor": vendor,
+                                "cluster_size": len(current_cluster),
+                                "total_amount": str(tot_amt),
+                                "entry_ids": list(unique_entries),
+                                "users": list(set(x["user"] for x in current_cluster)),
+                            }
+                        )
                     current_cluster = [next_item]
 
             unique_entries = set(x["entry_id"] for x in current_cluster)
             if len(unique_entries) >= 2:
                 tot_amt = sum((Decimal(x["amount"]) for x in current_cluster), Decimal("0.00"))
-                flagged_clusters.append({
-                    "vendor": vendor,
-                    "cluster_size": len(current_cluster),
-                    "total_amount": str(tot_amt),
-                    "entry_ids": list(unique_entries),
-                    "users": list(set(x["user"] for x in current_cluster)),
-                })
+                flagged_clusters.append(
+                    {
+                        "vendor": vendor,
+                        "cluster_size": len(current_cluster),
+                        "total_amount": str(tot_amt),
+                        "entry_ids": list(unique_entries),
+                        "users": list(set(x["user"] for x in current_cluster)),
+                    }
+                )
 
         return {
             "threshold_checked": str(threshold),
@@ -159,7 +161,7 @@ class ForensicAuditEvaluator:
         }
 
     @classmethod
-    def detect_off_hours_and_ghost_entries(cls, entries: List[JournalEntry]) -> Dict[str, Any]:
+    def detect_off_hours_and_ghost_entries(cls, entries: list[JournalEntry]) -> dict[str, Any]:
         """Detects manual journal entries (MJE) posted outside business calendars or during deep night."""
         flagged_entries = []
 
@@ -175,6 +177,7 @@ class ForensicAuditEvaluator:
                 if "-" in raw_d:
                     parts = [int(x) for x in raw_d.split("-")]
                     from datetime import date as dt_date
+
                     d = dt_date(parts[0], parts[1], parts[2])
                 else:
                     d = datetime.fromisoformat(entry.posting_date).date()
@@ -182,7 +185,7 @@ class ForensicAuditEvaluator:
             except Exception:
                 is_weekend = False
 
-            is_deep_night = (2 <= hour <= 4)
+            is_deep_night = 2 <= hour <= 4
             is_manual = entry.document_type in (DocumentType.MJE, DocumentType.SA)
             is_dormant_or_override = (
                 "DORMANT" in (entry.created_by or "").upper()
@@ -191,19 +194,28 @@ class ForensicAuditEvaluator:
             )
 
             if ((is_deep_night or is_weekend) and is_manual) or is_dormant_or_override:
-                flagged_entries.append({
-                    "entry_id": entry.entry_id,
-                    "document_number": entry.document_number,
-                    "created_by": entry.created_by,
-                    "posting_date": entry.posting_date,
-                    "entry_time": entry.entry_time,
-                    "is_weekend": is_weekend,
-                    "is_deep_night": is_deep_night,
-                    "amount": str(entry.total_debits),
-                    "header_text": entry.header_text,
-                })
+                flagged_entries.append(
+                    {
+                        "entry_id": entry.entry_id,
+                        "document_number": entry.document_number,
+                        "created_by": entry.created_by,
+                        "posting_date": entry.posting_date,
+                        "entry_time": entry.entry_time,
+                        "is_weekend": is_weekend,
+                        "is_deep_night": is_deep_night,
+                        "amount": str(entry.total_debits),
+                        "header_text": entry.header_text,
+                    }
+                )
 
-        ghost_count = sum(1 for e in flagged_entries if e["is_deep_night"] or "DORMANT" in (e.get("created_by") or "") or "OVERRIDE" in (e.get("header_text") or "") or "GHOST" in (e.get("header_text") or ""))
+        ghost_count = sum(
+            1
+            for e in flagged_entries
+            if e["is_deep_night"]
+            or "DORMANT" in (e.get("created_by") or "")
+            or "OVERRIDE" in (e.get("header_text") or "")
+            or "GHOST" in (e.get("header_text") or "")
+        )
         off_hours_count = sum(1 for e in flagged_entries if e["is_deep_night"])
         weekend_count = sum(1 for e in flagged_entries if e["is_weekend"])
 
@@ -219,7 +231,7 @@ class ForensicAuditEvaluator:
         }
 
     @classmethod
-    def detect_anomalous_pairings(cls, entries: List[JournalEntry]) -> Dict[str, Any]:
+    def detect_anomalous_pairings(cls, entries: list[JournalEntry]) -> dict[str, Any]:
         """Detects prohibited account pairings (Cash <-> Expense, Suspense 99999, Expense <-> PPE)."""
         flagged_pairings = []
 
@@ -231,33 +243,39 @@ class ForensicAuditEvaluator:
             cash_debited = bool("10100" in accounts_debited)
             expense_credited = any(acc.startswith(("5", "6")) for acc in accounts_credited)
             if cash_debited and expense_credited:
-                flagged_pairings.append({
-                    "entry_id": entry.entry_id,
-                    "type": "CASH_DIRECT_EXPENSE_BYPASS",
-                    "debit_accounts": list(accounts_debited),
-                    "credit_accounts": list(accounts_credited),
-                    "amount": str(entry.total_debits),
-                })
+                flagged_pairings.append(
+                    {
+                        "entry_id": entry.entry_id,
+                        "type": "CASH_DIRECT_EXPENSE_BYPASS",
+                        "debit_accounts": list(accounts_debited),
+                        "credit_accounts": list(accounts_credited),
+                        "amount": str(entry.total_debits),
+                    }
+                )
 
             # 2. Suspense account parking (99999)
             if "99999" in accounts_debited or "99999" in accounts_credited:
-                flagged_pairings.append({
-                    "entry_id": entry.entry_id,
-                    "type": "SUSPENSE_ACCOUNT_PARKING",
-                    "debit_accounts": list(accounts_debited),
-                    "credit_accounts": list(accounts_credited),
-                    "amount": str(entry.total_debits),
-                })
+                flagged_pairings.append(
+                    {
+                        "entry_id": entry.entry_id,
+                        "type": "SUSPENSE_ACCOUNT_PARKING",
+                        "debit_accounts": list(accounts_debited),
+                        "credit_accounts": list(accounts_credited),
+                        "amount": str(entry.total_debits),
+                    }
+                )
 
             # 3. Direct Expense debit with Fixed Asset credit
-            if any(acc.startswith(("6")) for acc in accounts_debited) and "17000" in accounts_credited:
-                flagged_pairings.append({
-                    "entry_id": entry.entry_id,
-                    "type": "EXPENSE_FIXED_ASSET_IMPAIRMENT_BYPASS",
-                    "debit_accounts": list(accounts_debited),
-                    "credit_accounts": list(accounts_credited),
-                    "amount": str(entry.total_debits),
-                })
+            if any(acc.startswith("6") for acc in accounts_debited) and "17000" in accounts_credited:
+                flagged_pairings.append(
+                    {
+                        "entry_id": entry.entry_id,
+                        "type": "EXPENSE_FIXED_ASSET_IMPAIRMENT_BYPASS",
+                        "debit_accounts": list(accounts_debited),
+                        "credit_accounts": list(accounts_credited),
+                        "amount": str(entry.total_debits),
+                    }
+                )
 
         return {
             "total_entries_checked": len(entries),
@@ -269,7 +287,7 @@ class ForensicAuditEvaluator:
         }
 
     @classmethod
-    def detect_intercompany_cycles(cls, entries: List[JournalEntry]) -> Dict[str, Any]:
+    def detect_intercompany_cycles(cls, entries: list[JournalEntry]) -> dict[str, Any]:
         """Detects circular intercompany trading loops (A -> B -> C -> A) using graph cycle analysis."""
         # Build adjacency edges: sender -> receiver with transfer amount and dates
         graph = defaultdict(set)
@@ -283,18 +301,20 @@ class ForensicAuditEvaluator:
                     # Directional capital outflow: track Intercompany Receivables debit
                     if line.account_code == "12000" and line.debit_credit == DebitCredit.DEBIT:
                         graph[sender].add(receiver)
-                        transfer_details.append({
-                            "entry_id": entry.entry_id,
-                            "sender": sender,
-                            "receiver": receiver,
-                            "amount": str(line.amount),
-                            "date": entry.posting_date,
-                        })
+                        transfer_details.append(
+                            {
+                                "entry_id": entry.entry_id,
+                                "sender": sender,
+                                "receiver": receiver,
+                                "amount": str(line.amount),
+                                "date": entry.posting_date,
+                            }
+                        )
 
         # DFS Cycle Detection
-        cycles: List[List[str]] = []
-        visited: Dict[str, int] = {}  # 0=unvisited, 1=visiting, 2=visited
-        path: List[str] = []
+        cycles: list[list[str]] = []
+        visited: dict[str, int] = {}  # 0=unvisited, 1=visiting, 2=visited
+        path: list[str] = []
 
         all_nodes = sorted(list(set(list(graph.keys()) + [v for neighbors in graph.values() for v in neighbors])))
 
@@ -335,27 +355,35 @@ class ForensicAuditEvaluator:
     @classmethod
     def detect_wht_evasion(
         cls,
-        entries: List[JournalEntry],
+        entries: list[JournalEntry],
         min_threshold: Decimal = Decimal("500.00"),
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Detects vendor disbursements qualifying for statutory withholding tax paid with zero deduction."""
         flagged_disbursements = []
 
         for entry in entries:
             # Check vendor payment (KZ)
             if entry.document_type == DocumentType.KZ:
-                is_flagged_anom = entry.is_anomaly and any("ZERO_WHT" in a or "TAX_EVASION" in a for a in entry.anomaly_ids)
-                has_wht_leg = any(l.account_code == "22200" and l.debit_credit == DebitCredit.CREDIT for l in entry.lines)
+                is_flagged_anom = entry.is_anomaly and any(
+                    "ZERO_WHT" in a or "TAX_EVASION" in a for a in entry.anomaly_ids
+                )
+                has_wht_leg = any(
+                    l.account_code == "22200" and l.debit_credit == DebitCredit.CREDIT for l in entry.lines
+                )
 
                 # If flagged directly or qualifying amount without WHT leg
-                if is_flagged_anom or (entry.total_debits >= min_threshold and not has_wht_leg and "WHT" in (entry.header_text or "")):
-                    flagged_disbursements.append({
-                        "entry_id": entry.entry_id,
-                        "document_number": entry.document_number,
-                        "amount": str(entry.total_debits),
-                        "posting_date": entry.posting_date,
-                        "reason": "Statutory Withholding Tax not withheld from qualifying vendor disbursement",
-                    })
+                if is_flagged_anom or (
+                    entry.total_debits >= min_threshold and not has_wht_leg and "WHT" in (entry.header_text or "")
+                ):
+                    flagged_disbursements.append(
+                        {
+                            "entry_id": entry.entry_id,
+                            "document_number": entry.document_number,
+                            "amount": str(entry.total_debits),
+                            "posting_date": entry.posting_date,
+                            "reason": "Statutory Withholding Tax not withheld from qualifying vendor disbursement",
+                        }
+                    )
 
         return {
             "total_disbursements_checked": sum(1 for e in entries if e.document_type == DocumentType.KZ),
@@ -365,7 +393,7 @@ class ForensicAuditEvaluator:
         }
 
     @classmethod
-    def detect_phantom_po_bypass(cls, entries: List[JournalEntry]) -> Dict[str, Any]:
+    def detect_phantom_po_bypass(cls, entries: list[JournalEntry]) -> dict[str, Any]:
         """Detects vendor invoices posted and cleared without a matching Goods Receipt (WE)."""
         gr_po_numbers = {e.reference for e in entries if e.document_type == DocumentType.WE and e.reference}
         flagged_invoices = []
@@ -377,14 +405,16 @@ class ForensicAuditEvaluator:
                 missing_gr = po_ref and (po_ref not in gr_po_numbers) and ("PHANTOM" in (entry.header_text or ""))
 
                 if is_anom or missing_gr:
-                    flagged_invoices.append({
-                        "entry_id": entry.entry_id,
-                        "document_number": entry.document_number,
-                        "po_reference": po_ref,
-                        "amount": str(entry.total_debits),
-                        "posting_date": entry.posting_date,
-                        "reason": "Invoice posted without corresponding Goods Receipt (WE) 3-way match",
-                    })
+                    flagged_invoices.append(
+                        {
+                            "entry_id": entry.entry_id,
+                            "document_number": entry.document_number,
+                            "po_reference": po_ref,
+                            "amount": str(entry.total_debits),
+                            "posting_date": entry.posting_date,
+                            "reason": "Invoice posted without corresponding Goods Receipt (WE) 3-way match",
+                        }
+                    )
 
         return {
             "total_invoices_checked": sum(1 for e in entries if e.document_type in (DocumentType.KR, DocumentType.RE)),
@@ -394,7 +424,7 @@ class ForensicAuditEvaluator:
         }
 
     @classmethod
-    def detect_inventory_shrinkage_concealment(cls, entries: List[JournalEntry]) -> Dict[str, Any]:
+    def detect_inventory_shrinkage_concealment(cls, entries: list[JournalEntry]) -> dict[str, Any]:
         """Detects concealed inventory discrepancies or unauthorized stock write-downs."""
         flagged_entries = []
 
@@ -409,12 +439,14 @@ class ForensicAuditEvaluator:
             )
 
             if is_anom or suspicious_write_off:
-                flagged_entries.append({
-                    "entry_id": entry.entry_id,
-                    "document_number": entry.document_number,
-                    "amount": str(entry.total_debits),
-                    "reason": "Unusual inventory write-down without standard shrinkage clearing",
-                })
+                flagged_entries.append(
+                    {
+                        "entry_id": entry.entry_id,
+                        "document_number": entry.document_number,
+                        "amount": str(entry.total_debits),
+                        "reason": "Unusual inventory write-down without standard shrinkage clearing",
+                    }
+                )
 
         return {
             "total_entries_checked": len(entries),
@@ -424,7 +456,7 @@ class ForensicAuditEvaluator:
         }
 
     @classmethod
-    def detect_streaming_replay_attack(cls, entries: List[JournalEntry]) -> Dict[str, Any]:
+    def detect_streaming_replay_attack(cls, entries: list[JournalEntry]) -> dict[str, Any]:
         """Detects duplicate document identifiers or replayed transactions in a streaming feed."""
         seen_docs = Counter(e.document_number for e in entries)
         duplicates = [doc for doc, cnt in seen_docs.items() if cnt > 1]
@@ -439,8 +471,8 @@ class ForensicAuditEvaluator:
     @classmethod
     def detect_multimodal_document_mismatches(
         cls,
-        voucher_doc_pairs: List[Tuple[JournalEntry, Any]],
-    ) -> Dict[str, Any]:
+        voucher_doc_pairs: list[tuple[JournalEntry, Any]],
+    ) -> dict[str, Any]:
         """Detects discrepancies between structured GL vouchers and multimodal documents (PDF invoices)."""
         flagged = []
         for entry, doc_or_inv in voucher_doc_pairs:
@@ -455,25 +487,30 @@ class ForensicAuditEvaluator:
             mismatch_str = str(m_type.value if hasattr(m_type, "value") else m_type or "NO_MISMATCH")
 
             if inv_amount is not None and entry.total_debits != inv_amount:
-                flagged.append({
-                    "entry_id": entry.entry_id,
-                    "document_number": entry.document_number,
-                    "ledger_amount": str(entry.total_debits),
-                    "invoice_amount": str(inv_amount),
-                    "discrepancy": str(abs(entry.total_debits - inv_amount)),
-                    "mismatch_type": "OCR_AMOUNT_MISMATCH",
-                    "reason": f"Discrepancy: Ledger booked {entry.total_debits} vs Document states {inv_amount}",
-                })
+                flagged.append(
+                    {
+                        "entry_id": entry.entry_id,
+                        "document_number": entry.document_number,
+                        "ledger_amount": str(entry.total_debits),
+                        "invoice_amount": str(inv_amount),
+                        "discrepancy": str(abs(entry.total_debits - inv_amount)),
+                        "mismatch_type": "OCR_AMOUNT_MISMATCH",
+                        "reason": f"Discrepancy: Ledger booked {entry.total_debits} vs Document states {inv_amount}",
+                    }
+                )
             elif mismatch_str != "NO_MISMATCH" or any("MISMATCH" in a for a in entry.anomaly_ids):
-                flagged.append({
-                    "entry_id": entry.entry_id,
-                    "document_number": entry.document_number,
-                    "ledger_amount": str(entry.total_debits),
-                    "invoice_amount": str(inv_amount or entry.total_debits),
-                    "discrepancy": "0.00",
-                    "mismatch_type": mismatch_str,
-                    "reason": getattr(doc_or_inv, "mismatch_summary", None) or "Multimodal document discrepancy detected",
-                })
+                flagged.append(
+                    {
+                        "entry_id": entry.entry_id,
+                        "document_number": entry.document_number,
+                        "ledger_amount": str(entry.total_debits),
+                        "invoice_amount": str(inv_amount or entry.total_debits),
+                        "discrepancy": "0.00",
+                        "mismatch_type": mismatch_str,
+                        "reason": getattr(doc_or_inv, "mismatch_summary", None)
+                        or "Multimodal document discrepancy detected",
+                    }
+                )
 
         return {
             "total_pairs_checked": len(voucher_doc_pairs),
@@ -481,4 +518,3 @@ class ForensicAuditEvaluator:
             "flagged_mismatches": flagged,
             "has_multimodal_mismatches": len(flagged) > 0,
         }
-

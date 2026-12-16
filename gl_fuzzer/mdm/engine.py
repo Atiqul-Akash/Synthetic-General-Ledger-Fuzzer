@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import difflib
 import random
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from gl_fuzzer.mdm.models import (
     CustomerMaster,
@@ -25,11 +25,11 @@ class MasterDataManager:
 
     def __init__(self, seed: int = 42):
         self.rng = random.Random(seed)
-        self.vendors: Dict[str, VendorMaster] = {}
-        self.customers: Dict[str, CustomerMaster] = {}
-        self.employees: Dict[str, EmployeeMaster] = {}
-        self.anomalies: List[MDMAnomalyRecord] = []
-        self.company_tolerances: Dict[str, Dict[str, Any]] = {
+        self.vendors: dict[str, VendorMaster] = {}
+        self.customers: dict[str, CustomerMaster] = {}
+        self.employees: dict[str, EmployeeMaster] = {}
+        self.anomalies: list[MDMAnomalyRecord] = []
+        self.company_tolerances: dict[str, dict[str, Any]] = {
             "1000": {"three_way_match_tolerance_pct": 1.0, "require_approval": True},
             "2000": {"three_way_match_tolerance_pct": 5.0, "require_approval": True},
             "3000": {"three_way_match_tolerance_pct": 100.0, "require_approval": False},  # Policy drift
@@ -64,10 +64,15 @@ class MasterDataManager:
         ]
         for eid, name, routing, acct, tax, dept in default_employees:
             self.employees[eid] = EmployeeMaster(
-                employee_id=eid, name=name, bank_routing_number=routing, bank_account_number=acct, tax_id=tax, department=dept
+                employee_id=eid,
+                name=name,
+                bank_routing_number=routing,
+                bank_account_number=acct,
+                tax_id=tax,
+                department=dept,
             )
 
-    def inject_sybil_vendor(self, base_vendor_id: str = "VEND_001") -> Tuple[VendorMaster, MDMAnomalyRecord]:
+    def inject_sybil_vendor(self, base_vendor_id: str = "VEND_001") -> tuple[VendorMaster, MDMAnomalyRecord]:
         """Injects a near-duplicate Sybil vendor clone."""
         base_vendor = self.vendors.get(base_vendor_id) or next(iter(self.vendors.values()))
         sybil_vendor, record = VendorSybilMutator.mutate(base_vendor, self.rng)
@@ -75,7 +80,9 @@ class MasterDataManager:
         self.anomalies.append(record)
         return sybil_vendor, record
 
-    def tamper_vendor_bank(self, vendor_id: str = "VEND_002", tamper_date: str = "2026-04-14") -> Tuple[VendorMaster, MDMAnomalyRecord]:
+    def tamper_vendor_bank(
+        self, vendor_id: str = "VEND_002", tamper_date: str = "2026-04-14"
+    ) -> tuple[VendorMaster, MDMAnomalyRecord]:
         """Modifies a vendor's banking routing immediately prior to a payment."""
         vendor = self.vendors.get(vendor_id) or (next(iter(self.vendors.values())) if self.vendors else None)
         if not vendor:
@@ -85,7 +92,7 @@ class MasterDataManager:
         self.anomalies.append(record)
         return tampered, record
 
-    def inject_employee_collusion(self, employee_id: str = "EMP_001") -> Tuple[VendorMaster, MDMAnomalyRecord]:
+    def inject_employee_collusion(self, employee_id: str = "EMP_001") -> tuple[VendorMaster, MDMAnomalyRecord]:
         """Creates a vendor record colluding with an employee's personal bank account."""
         employee = self.employees.get(employee_id) or (next(iter(self.employees.values())) if self.employees else None)
         if not employee:
@@ -95,7 +102,7 @@ class MasterDataManager:
         self.anomalies.append(record)
         return collude_vendor, record
 
-    def screen_mdm_anomalies(self) -> Dict[str, Any]:
+    def screen_mdm_anomalies(self) -> dict[str, Any]:
         """Forensic screening detecting Sybil duplicates, employee collusion, bank tampering, and policy drift."""
         flagged_sybils = []
         flagged_collusions = []
@@ -111,7 +118,7 @@ class MasterDataManager:
                 v2 = vendor_list[j]
                 ratio = difflib.SequenceMatcher(None, v1.name.lower(), v2.name.lower()).ratio()
                 if ratio >= 0.85:
-                    same_bank = (v1.bank_account_number == v2.bank_account_number)
+                    same_bank = v1.bank_account_number == v2.bank_account_number
                     entry_rec = {
                         "vendor_1": {"id": v1.vendor_id, "name": v1.name},
                         "vendor_2": {"id": v2.vendor_id, "name": v2.name},

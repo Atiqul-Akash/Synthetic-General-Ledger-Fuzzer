@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import Optional
 
 from gl_fuzzer.fuzzing.postgres_target import TargetPostResult
 from gl_fuzzer.models.journal import JournalEntry
@@ -15,9 +14,10 @@ class DuckDBLedgerTarget:
     def __init__(self, db_path: str = ":memory:") -> None:
         self.db_path = db_path
         self.ingested_rows: int = 0
-        self._conn: Optional[object] = None
+        self._conn: object | None = None
         try:
             import duckdb  # type: ignore[import-untyped]
+
             self._conn = duckdb.connect(db_path)
         except ImportError:
             self._conn = None

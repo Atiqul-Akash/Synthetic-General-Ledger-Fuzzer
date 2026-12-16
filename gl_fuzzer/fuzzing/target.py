@@ -4,31 +4,33 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from enum import Enum
-from typing import Any, Dict, List, Optional
-from pydantic import BaseModel, Field
+from typing import Any
+
+from pydantic import BaseModel
 
 from gl_fuzzer.models.journal import Batch, JournalEntry
 
 
 class TargetStatus(str, Enum):
     ACCEPTED = "ACCEPTED"
-    REJECTED_VALIDATION = "REJECTED_VALIDATION"      # Standard accounting rule rejection
-    REJECTED_CONSTRAINT = "REJECTED_CONSTRAINT"      # Relational DB constraint violation (FK/Unique/Check)
-    CRASH_500 = "CRASH_500"                          # Uncaught 500 exception / memory stress crash
+    REJECTED_VALIDATION = "REJECTED_VALIDATION"  # Standard accounting rule rejection
+    REJECTED_CONSTRAINT = "REJECTED_CONSTRAINT"  # Relational DB constraint violation (FK/Unique/Check)
+    CRASH_500 = "CRASH_500"  # Uncaught 500 exception / memory stress crash
     CONNECTION_TIMEOUT = "CONNECTION_TIMEOUT"
-    BYPASS_DETECTED = "BYPASS_DETECTED"              # High-severity: Anomaly slipped through without rejection!
+    BYPASS_DETECTED = "BYPASS_DETECTED"  # High-severity: Anomaly slipped through without rejection!
 
 
 class TargetExecutionResult(BaseModel):
     """Detailed response telemetry returned from target system under test."""
+
     entry_id: str
     status: TargetStatus
     status_code: int = 200
-    error_code: Optional[str] = None
-    error_message: Optional[str] = None
+    error_code: str | None = None
+    error_message: str | None = None
     response_ms: int = 0
     payload_hash: str
-    bypass_vector: Optional[str] = None
+    bypass_vector: str | None = None
 
 
 class ERPExecutionTarget(ABC):
@@ -39,7 +41,7 @@ class ERPExecutionTarget(ABC):
         """Executes a single journal entry against the target application/database."""
         pass
 
-    def execute_batch(self, batch: Batch) -> List[TargetExecutionResult]:
+    def execute_batch(self, batch: Batch) -> list[TargetExecutionResult]:
         """Executes an entire batch of journal entries sequentially."""
         return [self.execute_entry(entry) for entry in batch.entries]
 
@@ -49,6 +51,6 @@ class ERPExecutionTarget(ABC):
         pass
 
     @abstractmethod
-    def get_health(self) -> Dict[str, Any]:
+    def get_health(self) -> dict[str, Any]:
         """Returns health telemetry and uptime of the target."""
         pass

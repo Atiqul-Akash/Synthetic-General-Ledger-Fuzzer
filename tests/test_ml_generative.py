@@ -1,9 +1,5 @@
 """Test suite for Generative Tabular Machine Learning (Gaussian Copula & TVAE)."""
 
-from decimal import Decimal
-import numpy as np
-import pytest
-
 from gl_fuzzer.ml_generative.gaussian_copula import GaussianCopulaSynthesizer
 from gl_fuzzer.ml_generative.tvae_engine import TabularVAESynthesizer
 

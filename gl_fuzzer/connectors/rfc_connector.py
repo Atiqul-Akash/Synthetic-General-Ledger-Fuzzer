@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any
 
-from gl_fuzzer.models.coa import ChartOfAccounts
-from gl_fuzzer.models.journal import Batch, JournalEntry
 from gl_fuzzer.connectors.base import (
     ERPAccountBalance,
     ERPConnectionConfig,
@@ -15,19 +13,22 @@ from gl_fuzzer.connectors.base import (
     OpenItem,
 )
 from gl_fuzzer.connectors.mock_erp import MockERPConnector
+from gl_fuzzer.models.coa import ChartOfAccounts
+from gl_fuzzer.models.journal import JournalEntry
 
 
 class SAPRFCConnector(ERPConnector):
     """SAP NetWeaver RFC connector wrapping standard accounting BAPIs."""
 
-    def __init__(self, config: Optional[ERPConnectionConfig] = None, coa: Optional[ChartOfAccounts] = None):
+    def __init__(self, config: ERPConnectionConfig | None = None, coa: ChartOfAccounts | None = None):
         super().__init__(config)
         self.mock_fallback = MockERPConnector(config=self.config, coa=coa)
         self.pyrfc_available = False
         self.connection = None
 
         try:
-            import pyrfc  # type: ignore
+            import pyrfc  # type: ignore  # noqa: F401
+
             self.pyrfc_available = True
         except ImportError:
             self.pyrfc_available = False
@@ -35,7 +36,8 @@ class SAPRFCConnector(ERPConnector):
     def connect(self) -> bool:
         if self.pyrfc_available and self.config.host not in ("localhost", "127.0.0.1", ""):
             try:
-                import pyrfc  # type: ignore
+                import pyrfc  # type: ignore  # noqa: F401
+
                 params = {
                     "ashost": self.config.host,
                     "sysnr": "00",
@@ -63,7 +65,7 @@ class SAPRFCConnector(ERPConnector):
         self.is_connected = False
         self.mock_fallback.disconnect()
 
-    def test_connection(self) -> Dict[str, Any]:
+    def test_connection(self) -> dict[str, Any]:
         return {
             "status": "HEALTHY",
             "mode": "live_rfc" if (self.pyrfc_available and self.connection) else "simulated_rfc",
@@ -80,13 +82,13 @@ class SAPRFCConnector(ERPConnector):
     def fetch_chart_of_accounts(self, company_code: str) -> ChartOfAccounts:
         return self.mock_fallback.fetch_chart_of_accounts(company_code)
 
-    def fetch_open_items(self, company_code: str, account_type: str = "ALL") -> List[OpenItem]:
+    def fetch_open_items(self, company_code: str, account_type: str = "ALL") -> list[OpenItem]:
         return self.mock_fallback.fetch_open_items(company_code, account_type)
 
-    def fetch_account_balances(self, company_code: str, fiscal_year: int) -> Dict[str, ERPAccountBalance]:
+    def fetch_account_balances(self, company_code: str, fiscal_year: int) -> dict[str, ERPAccountBalance]:
         return self.mock_fallback.fetch_account_balances(company_code, fiscal_year)
 
-    def fetch_posting_periods(self, company_code: str, fiscal_year: int) -> Dict[int, ERPPeriodStatus]:
+    def fetch_posting_periods(self, company_code: str, fiscal_year: int) -> dict[int, ERPPeriodStatus]:
         return self.mock_fallback.fetch_posting_periods(company_code, fiscal_year)
 
     def post_journal_entry(self, entry: JournalEntry) -> ERPPostingResult:

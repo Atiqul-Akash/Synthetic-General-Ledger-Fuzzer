@@ -1,9 +1,9 @@
 """Test suite for Cryptographic Triple-Entry, Merkle Ledger, Fabric, and EVM drivers."""
 
 from decimal import Decimal
+
 import pytest
 
-from gl_fuzzer.generators.base_engine import BaseSynthesisEngine
 from gl_fuzzer.dlt import (
     EndorsementPolicyMismatch,
     EVMSmartContractSimulator,
@@ -11,9 +11,10 @@ from gl_fuzzer.dlt import (
     GasLimitExceededError,
     MerkleIntegrityError,
     MerkleLedger,
-    RWSetVersionConflict,
     ReentrancyExploitError,
+    RWSetVersionConflict,
 )
+from gl_fuzzer.generators.base_engine import BaseSynthesisEngine
 
 
 @pytest.fixture
@@ -37,9 +38,7 @@ def test_merkle_inclusion_proof_and_receipt(sample_entries):
     assert len(receipt.proof_steps) > 0
 
     # Verify proof independently
-    is_valid = MerkleLedger.verify_proof(
-        receipt.entry_leaf_hash, receipt.proof_steps, receipt.root_hash
-    )
+    is_valid = MerkleLedger.verify_proof(receipt.entry_leaf_hash, receipt.proof_steps, receipt.root_hash)
     assert is_valid
 
 

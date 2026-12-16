@@ -4,11 +4,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Dict, List, Optional
 
 from gl_fuzzer.documents.models import (
     DocumentArtifactType,
-    DocumentItemLine,
     DocumentMismatchType,
     SyntheticDocumentResult,
     SyntheticInvoiceData,
@@ -19,7 +17,7 @@ class MinimalPDFBuilder:
     """Zero-dependency pure-Python PDF 1.4 document composer."""
 
     def __init__(self):
-        self.objects: List[bytes] = []
+        self.objects: list[bytes] = []
 
     def _add_object(self, content: bytes) -> int:
         self.objects.append(content)
@@ -35,14 +33,14 @@ class MinimalPDFBuilder:
         return "$" if c == "USD" else f"{c} "
 
     @staticmethod
-    def _assemble_pdf(page_streams: List[bytes], output_path: Path) -> int:
+    def _assemble_pdf(page_streams: list[bytes], output_path: Path) -> int:
         """Compiles one or more Content streams into a multi-page PDF 1.4 file."""
         # Obj 1: Catalog, Obj 2: Pages, Obj 3: Courier-Bold, Obj 4: Courier
         num_pages = len(page_streams)
         page_obj_ids = [5 + i * 2 for i in range(num_pages)]
         kids_str = " ".join(f"{pid} 0 R" for pid in page_obj_ids)
 
-        objs: List[bytes] = [
+        objs: list[bytes] = [
             b"<< /Type /Catalog /Pages 2 0 R >>",
             f"<< /Type /Pages /Kids [{kids_str}] /Count {num_pages} >>".encode("latin1"),
             b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold >>",
@@ -70,14 +68,13 @@ class MinimalPDFBuilder:
             body.extend(b"\nendobj\n")
 
         xref_offset = len(body)
-        body.extend(f"xref\n0 {len(objs)+1}\n0000000000 65535 f \n".encode("latin1"))
+        body.extend(f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode("latin1"))
         for off in offsets:
             body.extend(f"{off:010d} 00000 n \n".encode("latin1"))
 
-        trailer = (
-            f"trailer\n<< /Size {len(objs)+1} /Root 1 0 R >>\n"
-            f"startxref\n{xref_offset}\n%%EOF\n"
-        ).encode("latin1")
+        trailer = (f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref_offset}\n%%EOF\n").encode(
+            "latin1"
+        )
         body.extend(trailer)
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -92,89 +89,98 @@ class MinimalPDFBuilder:
         cpfx = self._curr_prefix(invoice.currency)
         items_per_page = 24
         item_chunks = [
-            invoice.items[i:i + items_per_page]
-            for i in range(0, max(1, len(invoice.items)), items_per_page)
+            invoice.items[i : i + items_per_page] for i in range(0, max(1, len(invoice.items)), items_per_page)
         ]
 
-        page_streams: List[bytes] = []
+        page_streams: list[bytes] = []
         total_pages = len(item_chunks)
 
         for p_idx, chunk in enumerate(item_chunks):
-            cmds: List[str] = ["BT"]
+            cmds: list[str] = ["BT"]
             if p_idx == 0:
-                cmds.extend([
-                    "/F1 18 Tf",
-                    "50 740 Td",
-                    f"({_esc(invoice.vendor_name.upper())}) Tj",
-                    "/F2 9 Tf",
-                    "0 -16 Td",
-                    f"(Tax ID / EIN: {_esc(invoice.vendor_tax_id)}) Tj",
-                    "0 -12 Td",
-                    f"(Bank Wire Routing: {_esc(invoice.vendor_routing)} | Account: {_esc(invoice.vendor_account)}) Tj",
-                    "/F1 14 Tf",
-                    "340 28 Td",
-                    "(COMMERCIAL INVOICE) Tj",
-                    "/F2 10 Tf",
-                    "0 -16 Td",
-                    f"(Invoice Number: {_esc(invoice.invoice_number)}) Tj",
-                    "0 -14 Td",
-                    f"(Invoice Date: {_esc(invoice.invoice_date)}) Tj",
-                    "0 -14 Td",
-                    "(Payment Terms: Net 30 Days) Tj",
-                    "/F1 11 Tf",
-                    "-340 -40 Td",
-                    "(BILLED TO:) Tj",
-                    "/F2 10 Tf",
-                    "0 -14 Td",
-                    f"({_esc(invoice.customer_name)}) Tj",
-                    "/F1 10 Tf",
-                    "0 -30 Td",
-                ])
+                cmds.extend(
+                    [
+                        "/F1 18 Tf",
+                        "50 740 Td",
+                        f"({_esc(invoice.vendor_name.upper())}) Tj",
+                        "/F2 9 Tf",
+                        "0 -16 Td",
+                        f"(Tax ID / EIN: {_esc(invoice.vendor_tax_id)}) Tj",
+                        "0 -12 Td",
+                        f"(Bank Wire Routing: {_esc(invoice.vendor_routing)} | Account: {_esc(invoice.vendor_account)}) Tj",
+                        "/F1 14 Tf",
+                        "340 28 Td",
+                        "(COMMERCIAL INVOICE) Tj",
+                        "/F2 10 Tf",
+                        "0 -16 Td",
+                        f"(Invoice Number: {_esc(invoice.invoice_number)}) Tj",
+                        "0 -14 Td",
+                        f"(Invoice Date: {_esc(invoice.invoice_date)}) Tj",
+                        "0 -14 Td",
+                        "(Payment Terms: Net 30 Days) Tj",
+                        "/F1 11 Tf",
+                        "-340 -40 Td",
+                        "(BILLED TO:) Tj",
+                        "/F2 10 Tf",
+                        "0 -14 Td",
+                        f"({_esc(invoice.customer_name)}) Tj",
+                        "/F1 10 Tf",
+                        "0 -30 Td",
+                    ]
+                )
             else:
-                cmds.extend([
-                    "/F1 12 Tf",
-                    "50 740 Td",
-                    f"(COMMERCIAL INVOICE CONT. - {_esc(invoice.invoice_number)} (Page {p_idx + 1}/{total_pages})) Tj",
-                    "/F1 10 Tf",
-                    "0 -28 Td",
-                ])
+                cmds.extend(
+                    [
+                        "/F1 12 Tf",
+                        "50 740 Td",
+                        f"(COMMERCIAL INVOICE CONT. - {_esc(invoice.invoice_number)} (Page {p_idx + 1}/{total_pages})) Tj",
+                        "/F1 10 Tf",
+                        "0 -28 Td",
+                    ]
+                )
 
-            cmds.extend([
-                "(#   Description                                      Qty    Unit Price        Total) Tj",
-                "/F2 9 Tf",
-                "0 -6 Td",
-                "(--------------------------------------------------------------------------------------------------) Tj",
-            ])
+            cmds.extend(
+                [
+                    "(#   Description                                      Qty    Unit Price        Total) Tj",
+                    "/F2 9 Tf",
+                    "0 -6 Td",
+                    "(--------------------------------------------------------------------------------------------------) Tj",
+                ]
+            )
 
             for item in chunk:
                 desc_pad = f"{item.description:<42}"[:42]
                 u_str = f"{cpfx}{item.unit_price:.2f}"
                 t_str = f"{cpfx}{item.total_price:.2f}"
                 line_str = f"{item.item_no:<3} {desc_pad} {item.quantity:>4}  {u_str:>12}  {t_str:>13}"
-                cmds.extend([
-                    "0 -16 Td",
-                    f"({_esc(line_str)}) Tj",
-                ])
+                cmds.extend(
+                    [
+                        "0 -16 Td",
+                        f"({_esc(line_str)}) Tj",
+                    ]
+                )
 
             if p_idx == total_pages - 1:
                 sub_str = f"{cpfx}{invoice.subtotal:.2f}"
                 tax_str = f"{cpfx}{invoice.tax_amount:.2f}"
                 tot_str = f"{cpfx}{invoice.total_amount:.2f}"
-                cmds.extend([
-                    "0 -10 Td",
-                    "(--------------------------------------------------------------------------------------------------) Tj",
-                    "/F2 10 Tf",
-                    "240 -18 Td",
-                    f"(Subtotal:      {sub_str:>13}) Tj",
-                    "0 -14 Td",
-                    f"(Sales Tax:     {tax_str:>13}) Tj",
-                    "/F1 12 Tf",
-                    "0 -18 Td",
-                    f"(TOTAL DUE:     {tot_str:>13} {invoice.currency}) Tj",
-                    "/F2 8 Tf",
-                    "-240 -50 Td",
-                    "(Please remit payment according to wire instructions above. Electronic processing standard RFC-4180.) Tj",
-                ])
+                cmds.extend(
+                    [
+                        "0 -10 Td",
+                        "(--------------------------------------------------------------------------------------------------) Tj",
+                        "/F2 10 Tf",
+                        "240 -18 Td",
+                        f"(Subtotal:      {sub_str:>13}) Tj",
+                        "0 -14 Td",
+                        f"(Sales Tax:     {tax_str:>13}) Tj",
+                        "/F1 12 Tf",
+                        "0 -18 Td",
+                        f"(TOTAL DUE:     {tot_str:>13} {invoice.currency}) Tj",
+                        "/F2 8 Tf",
+                        "-240 -50 Td",
+                        "(Please remit payment according to wire instructions above. Electronic processing standard RFC-4180.) Tj",
+                    ]
+                )
             cmds.append("ET")
             page_streams.append("\n".join(cmds).encode("latin1", errors="replace"))
 
@@ -238,7 +244,9 @@ class FinancialPDFGenerator:
         size_bytes = self.builder.build_invoice_pdf(invoice_data, output_file)
 
         is_mismatched = invoice_data.mismatch_type != DocumentMismatchType.NO_MISMATCH
-        summary = invoice_data.mismatch_details or ("Compliant invoice document matching GL entry." if not is_mismatched else "")
+        summary = invoice_data.mismatch_details or (
+            "Compliant invoice document matching GL entry." if not is_mismatched else ""
+        )
 
         return SyntheticDocumentResult(
             document_type=DocumentArtifactType.INVOICE_PDF,

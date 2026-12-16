@@ -1,10 +1,9 @@
 """Unit tests for Multi-Currency Triangulation Engine (ASC 830 / IAS 21)."""
 
 from decimal import Decimal
-import pytest
 
 from gl_fuzzer.models.currency import Currency, ExchangeRateProvider
-from gl_fuzzer.models.journal import DebitCredit, DocumentType, JournalEntry, LineItem
+from gl_fuzzer.models.journal import DebitCredit, JournalEntry, LineItem
 
 
 def test_currency_enum_values():

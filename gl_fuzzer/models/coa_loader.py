@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import csv
 import json
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable, Optional
 
 from gl_fuzzer.models.coa import Account, AccountRole, AccountType, ChartOfAccounts, NormalBalance
 
@@ -24,7 +24,7 @@ def _coerce_bool(val: object) -> bool:
     return str(val).strip().lower() in ("1", "true", "yes", "x")
 
 
-def _parse_role(raw: object) -> Optional[AccountRole]:
+def _parse_role(raw: object) -> AccountRole | None:
     if raw is None or str(raw).strip() == "":
         return None
     return AccountRole(str(raw).strip().upper())
@@ -34,13 +34,21 @@ def _account_from_row(row: dict[str, object]) -> Account:
     # Support SAP SKA1/SKB1 column names (SAKNR, TXT50, XBILK, XINTB) as well as standard names
     code = str(row.get("code") or row.get("SAKNR") or row.get("account_code") or "").strip()
     name = str(row.get("name") or row.get("TXT50") or row.get("TXT20") or code).strip()
-    raw_type = str(row.get("account_type") or ("ASSET" if str(row.get("XBILK", "")).upper() == "X" else "EXPENSE")).strip().upper()
+    raw_type = (
+        str(row.get("account_type") or ("ASSET" if str(row.get("XBILK", "")).upper() == "X" else "EXPENSE"))
+        .strip()
+        .upper()
+    )
     acc_type = AccountType(raw_type)
     raw_nb = row.get("normal_balance")
     if raw_nb:
         nb = NormalBalance(str(raw_nb).strip().upper())
     else:
-        nb = NormalBalance.DEBIT if acc_type in (AccountType.ASSET, AccountType.EXPENSE, AccountType.CLEARING) else NormalBalance.CREDIT
+        nb = (
+            NormalBalance.DEBIT
+            if acc_type in (AccountType.ASSET, AccountType.EXPENSE, AccountType.CLEARING)
+            else NormalBalance.CREDIT
+        )
 
     return Account(
         code=code,

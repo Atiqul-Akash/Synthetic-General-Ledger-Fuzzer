@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 from enum import Enum
-from typing import Dict, List, Optional, Tuple, Any
-import uuid
+
 from pydantic import BaseModel, Field
 
 from gl_fuzzer.models.journal import (
@@ -45,20 +44,23 @@ class BenchmarkRate(str, Enum):
 
 class DebtFacility(BaseModel):
     """Corporate debt facility or bond issuance complying with IFRS 9 amortized cost."""
+
     facility_id: str = Field(..., description="Unique Facility Identifier (e.g. 'DEBT-2026-01')")
     facility_type: FacilityType = Field(default=FacilityType.CORPORATE_BOND)
     principal: Decimal = Field(..., description="Face value / principal borrowed")
     issuance_price: Decimal = Field(..., description="Net proceeds received at issue")
     coupon_rate: Decimal = Field(..., description="Annual contractual coupon rate (e.g. 0.05 for 5%)")
     coupon_type: CouponType = Field(default=CouponType.FIXED)
-    benchmark: Optional[BenchmarkRate] = None
+    benchmark: BenchmarkRate | None = None
     spread_bps: int = Field(default=0, description="Spread in basis points over benchmark")
     seniority: Seniority = Field(default=Seniority.SENIOR_UNSECURED)
     issuance_date: str = Field(..., description="YYYY-MM-DD")
     maturity_date: str = Field(..., description="YYYY-MM-DD")
     tenor_months: int = Field(..., description="Original maturity in months")
     effective_interest_rate: Decimal = Field(..., description="Annual Effective Interest Rate (EIR)")
-    unamortized_discount: Decimal = Field(default=Decimal("0.00"), description="Positive indicates discount, negative indicates premium")
+    unamortized_discount: Decimal = Field(
+        default=Decimal("0.00"), description="Positive indicates discount, negative indicates premium"
+    )
     is_active: bool = Field(default=True)
 
     @property
@@ -73,6 +75,7 @@ CorporateBond = DebtFacility
 
 class DebtCovenantThresholds(BaseModel):
     """Financial covenants mandated in corporate debt indentures."""
+
     max_leverage_ratio: Decimal = Field(default=Decimal("4.50"), description="Max Debt / EBITDA")
     min_interest_coverage: Decimal = Field(default=Decimal("3.00"), description="Min EBIT / Interest")
     max_debt_to_equity: Decimal = Field(default=Decimal("2.00"), description="Max Liabilities / Equity")
@@ -80,15 +83,17 @@ class DebtCovenantThresholds(BaseModel):
 
 class CovenantCheckResult(BaseModel):
     """Result of continuous debt covenant monitoring."""
+
     leverage_ratio: Decimal
     interest_coverage: Decimal
     debt_to_equity: Decimal
     is_breached: bool
-    breach_reasons: List[str] = Field(default_factory=list)
+    breach_reasons: list[str] = Field(default_factory=list)
 
 
 class InterestRateSwap(BaseModel):
     """Interest rate swap instrument for IAS 39 / IFRS 9 hedge accounting."""
+
     swap_id: str
     notional: Decimal
     fixed_rate: Decimal
@@ -97,7 +102,7 @@ class InterestRateSwap(BaseModel):
     maturity_months: int = 60
     is_cash_flow_hedge: bool = True
     current_mtm_value: Decimal = Decimal("0.00")
-    hedged_facility_id: Optional[str] = None
+    hedged_facility_id: str | None = None
 
 
 class TreasurySubledger:
@@ -105,8 +110,8 @@ class TreasurySubledger:
 
     def __init__(self, company_code: str = "1000"):
         self.company_code = company_code
-        self.facilities: Dict[str, DebtFacility] = {}
-        self.swaps: Dict[str, InterestRateSwap] = {}
+        self.facilities: dict[str, DebtFacility] = {}
+        self.swaps: dict[str, InterestRateSwap] = {}
         self.covenants = DebtCovenantThresholds()
         self.voucher_sequence = 1
 
@@ -125,12 +130,12 @@ class TreasurySubledger:
         tenor_months: int,
         issuance_date: str,
         maturity_date: str,
-        effective_interest_rate: Optional[Decimal] = None,
+        effective_interest_rate: Decimal | None = None,
         coupon_type: CouponType = CouponType.FIXED,
-        benchmark: Optional[BenchmarkRate] = None,
+        benchmark: BenchmarkRate | None = None,
         spread_bps: int = 0,
         seniority: Seniority = Seniority.SENIOR_UNSECURED,
-    ) -> Tuple[DebtFacility, JournalEntry]:
+    ) -> tuple[DebtFacility, JournalEntry]:
         """Issues a debt facility / corporate bond and books initial proceeds & discount/premium."""
         principal = Decimal(str(principal)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         issuance_price = Decimal(str(issuance_price)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -171,7 +176,7 @@ class TreasurySubledger:
         entry_id = f"DOC_{doc_num}"
         now_utc = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
-        lines: List[LineItem] = []
+        lines: list[LineItem] = []
         line_num = 1
 
         # 1. Cash received (Debit)
@@ -259,7 +264,7 @@ class TreasurySubledger:
         self,
         facility_id: str,
         period_date: str,
-    ) -> Optional[JournalEntry]:
+    ) -> JournalEntry | None:
         """Calculates monthly EIR interest expense and discount/premium amortization."""
         facility = self.facilities.get(facility_id)
         if not facility or not facility.is_active:
@@ -292,7 +297,7 @@ class TreasurySubledger:
         entry_id = f"DOC_{doc_num}"
         now_utc = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
-        lines: List[LineItem] = []
+        lines: list[LineItem] = []
         line_num = 1
 
         # 1. Dr Interest Expense (P&L)
@@ -381,7 +386,7 @@ class TreasurySubledger:
         fixed_rate: Decimal,
         maturity_months: int = 60,
         is_cash_flow_hedge: bool = True,
-        hedged_facility_id: Optional[str] = None,
+        hedged_facility_id: str | None = None,
     ) -> InterestRateSwap:
         """Registers an IRS hedging instrument."""
         swap = InterestRateSwap(
@@ -401,7 +406,7 @@ class TreasurySubledger:
         new_market_value: Decimal,
         period_date: str,
         effectiveness_ratio: Decimal = Decimal("1.00"),
-    ) -> Optional[JournalEntry]:
+    ) -> JournalEntry | None:
         """MTM accounting for interest rate swap under IAS 39 / IFRS 9."""
         swap = self.swaps.get(swap_id)
         if not swap:
@@ -417,7 +422,7 @@ class TreasurySubledger:
         entry_id = f"DOC_{doc_num}"
         now_utc = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
-        lines: List[LineItem] = []
+        lines: list[LineItem] = []
         line_num = 1
 
         # Effective ratio determines OCI vs P&L split for cash flow hedges
@@ -621,11 +626,13 @@ class TreasurySubledger:
         else:
             dte = Decimal("99.99")
 
-        breaches: List[str] = []
+        breaches: list[str] = []
         if lev > self.covenants.max_leverage_ratio:
             breaches.append(f"Leverage Ratio breached: {lev:.2f}x > max {self.covenants.max_leverage_ratio:.2f}x")
         if icr < self.covenants.min_interest_coverage:
-            breaches.append(f"Interest Coverage Ratio breached: {icr:.2f}x < min {self.covenants.min_interest_coverage:.2f}x")
+            breaches.append(
+                f"Interest Coverage Ratio breached: {icr:.2f}x < min {self.covenants.min_interest_coverage:.2f}x"
+            )
         if dte > self.covenants.max_debt_to_equity:
             breaches.append(f"Debt-to-Equity breached: {dte:.2f}x > max {self.covenants.max_debt_to_equity:.2f}x")
 
@@ -642,6 +649,7 @@ class TreasurySubledger:
 # Calibrated Fraud Anomaly Mutators for Treasury
 # ---------------------------------------------------------------------------
 
+
 class CovenantSuppressionMutator:
     """Fraud Mutator: Artificially reclassifies senior debt to equity to hide covenant breach."""
 
@@ -651,7 +659,7 @@ class CovenantSuppressionMutator:
         facility_id: str,
         suppression_amount: Decimal,
         period_date: str,
-    ) -> Optional[JournalEntry]:
+    ) -> JournalEntry | None:
         facility = subledger.facilities.get(facility_id)
         if not facility:
             return None
@@ -713,7 +721,7 @@ class HedgeIneffectivenessConcealment:
         swap_id: str,
         loss_amount: Decimal,
         period_date: str,
-    ) -> Optional[JournalEntry]:
+    ) -> JournalEntry | None:
         amt = Decimal(str(loss_amount)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         doc_num = subledger._next_doc_number("FI")
         entry_id = f"DOC_{doc_num}"
@@ -770,7 +778,7 @@ class DebtRolloverConcealment:
         subledger: TreasurySubledger,
         maturing_facility_id: str,
         period_date: str,
-    ) -> Optional[JournalEntry]:
+    ) -> JournalEntry | None:
         facility = subledger.facilities.get(maturing_facility_id)
         if not facility:
             return None

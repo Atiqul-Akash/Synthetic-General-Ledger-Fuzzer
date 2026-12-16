@@ -2,26 +2,26 @@
 
 from __future__ import annotations
 
-from datetime import date
-from decimal import Decimal
 import http.client
 import json
 import socketserver
 import tempfile
 import threading
 import urllib.request
+from datetime import date
+from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
 
-import pyarrow.parquet as pq
-import pytest
 from typer.testing import CliRunner
 
+import bootstrap
 import gl_fuzzer
+from gl_fuzzer.anomalies.base_mutator import MutationContext
 from gl_fuzzer.anomalies.pipeline import AnomalyPipeline
 from gl_fuzzer.anomalies.round_tripping import CircularRoundTrippingMutator
-from gl_fuzzer.anomalies.base_mutator import MutationContext
-from gl_fuzzer.cli import app as cli_app, _load_entries_from_file
+from gl_fuzzer.cli import _load_entries_from_file
+from gl_fuzzer.cli import app as cli_app
 from gl_fuzzer.connectors.base import ERPConnectionConfig
 from gl_fuzzer.connectors.odata_connector import ODataV4Connector
 from gl_fuzzer.documents.mismatch_injector import MultimodalMismatchInjector
@@ -70,12 +70,11 @@ from gl_fuzzer.subledgers.treasury import (
 )
 from gl_fuzzer.tax import TaxJurisdiction, TaxLocalizationEngine
 from gl_fuzzer.verification.invariants import InvariantVerifier
-from gl_fuzzer.web_gui import GLAppState, GLWebRequestHandler
-import bootstrap
+from gl_fuzzer.web_gui import GLWebRequestHandler
 
 
 def test_version_v070():
-    assert gl_fuzzer.__version__ == "0.9.1"
+    assert gl_fuzzer.__version__ == "0.9.2"
 
 
 def test_default_coa_has_revaluation_and_qty_variance_accounts():
@@ -128,8 +127,23 @@ def test_sql_target_composite_pk_and_empty_line_rejection():
             document_date="2026-03-01",
             created_at="2026-03-01T10:00:00Z",
             lines=[
-                LineItem(line_id=f"{cid}-1", entry_id=cid, line_number=1, account_code="64000", debit_credit=DebitCredit.DEBIT, amount=Decimal("100.00"), cost_center="CC1"),
-                LineItem(line_id=f"{cid}-2", entry_id=cid, line_number=2, account_code="10100", debit_credit=DebitCredit.CREDIT, amount=Decimal("100.00")),
+                LineItem(
+                    line_id=f"{cid}-1",
+                    entry_id=cid,
+                    line_number=1,
+                    account_code="64000",
+                    debit_credit=DebitCredit.DEBIT,
+                    amount=Decimal("100.00"),
+                    cost_center="CC1",
+                ),
+                LineItem(
+                    line_id=f"{cid}-2",
+                    entry_id=cid,
+                    line_number=2,
+                    account_code="10100",
+                    debit_credit=DebitCredit.CREDIT,
+                    amount=Decimal("100.00"),
+                ),
             ],
         )
 
@@ -231,7 +245,16 @@ def test_fixed_assets_component_ddb_and_oci_accounts():
 
 def test_treasury_mutators_fiscal_period_and_fx_reval_non_usd():
     ts = TreasurySubledger()
-    fac, _ = ts.issue_facility("FAC-1", FacilityType.TERM_LOAN, Decimal("100000"), Decimal("100000"), Decimal("0.05"), 36, "2026-01-01", "2029-01-01")
+    fac, _ = ts.issue_facility(
+        "FAC-1",
+        FacilityType.TERM_LOAN,
+        Decimal("100000"),
+        Decimal("100000"),
+        Decimal("0.05"),
+        36,
+        "2026-01-01",
+        "2029-01-01",
+    )
     e_cov = CovenantSuppressionMutator.mutate(ts, fac.facility_id, Decimal("10000"), "2027-08-15")
     e_hdg = HedgeIneffectivenessConcealment.mutate(ts, "IRS-1", Decimal("5000"), "2027-08-15")
     e_rol = DebtRolloverConcealment.mutate(ts, fac.facility_id, "2027-08-15")
@@ -251,8 +274,31 @@ def test_treasury_mutators_fiscal_period_and_fx_reval_non_usd():
         document_date="2026-03-10",
         created_at="2026-03-10T10:00:00Z",
         lines=[
-            LineItem(line_id="L1", entry_id="RE_FX_1", line_number=1, account_code="14000", debit_credit=DebitCredit.DEBIT, amount=Decimal("1000.00"), currency="USD", currency_local="EUR", exchange_rate_local=Decimal("0.920000"), amount_local=Decimal("920.00")),
-            LineItem(line_id="L2", entry_id="RE_FX_1", line_number=2, account_code="20000", debit_credit=DebitCredit.CREDIT, amount=Decimal("1000.00"), currency="USD", currency_local="EUR", exchange_rate_local=Decimal("0.920000"), amount_local=Decimal("920.00"), vendor_id="V1"),
+            LineItem(
+                line_id="L1",
+                entry_id="RE_FX_1",
+                line_number=1,
+                account_code="14000",
+                debit_credit=DebitCredit.DEBIT,
+                amount=Decimal("1000.00"),
+                currency="USD",
+                currency_local="EUR",
+                exchange_rate_local=Decimal("0.920000"),
+                amount_local=Decimal("920.00"),
+            ),
+            LineItem(
+                line_id="L2",
+                entry_id="RE_FX_1",
+                line_number=2,
+                account_code="20000",
+                debit_credit=DebitCredit.CREDIT,
+                amount=Decimal("1000.00"),
+                currency="USD",
+                currency_local="EUR",
+                exchange_rate_local=Decimal("0.920000"),
+                amount_local=Decimal("920.00"),
+                vendor_id="V1",
+            ),
         ],
     )
     items = fcv.extract_open_foreign_items(Batch(batch_id="B1", created_at="2026-03-10T10:00:00Z", entries=[re_entry]))
@@ -275,9 +321,45 @@ def test_tax_engine_in_gst_multiline_and_three_currency_triad():
         document_date="2026-05-10",
         created_at="2026-05-10T10:00:00Z",
         lines=[
-            LineItem(line_id="L1", entry_id="MULTI_TAX_1", line_number=1, account_code="62000", debit_credit=DebitCredit.DEBIT, amount=Decimal("60.00"), currency="EUR", exchange_rate_local=Decimal("0.850000"), exchange_rate_group=Decimal("1.100000"), amount_local=Decimal("51.00"), amount_group=Decimal("66.00")),
-            LineItem(line_id="L2", entry_id="MULTI_TAX_1", line_number=2, account_code="64000", debit_credit=DebitCredit.DEBIT, amount=Decimal("40.00"), currency="EUR", exchange_rate_local=Decimal("0.850000"), exchange_rate_group=Decimal("1.100000"), amount_local=Decimal("34.00"), amount_group=Decimal("44.00")),
-            LineItem(line_id="L3", entry_id="MULTI_TAX_1", line_number=3, account_code="20000", debit_credit=DebitCredit.CREDIT, amount=Decimal("100.00"), currency="EUR", exchange_rate_local=Decimal("0.850000"), exchange_rate_group=Decimal("1.100000"), amount_local=Decimal("85.00"), amount_group=Decimal("110.00")),
+            LineItem(
+                line_id="L1",
+                entry_id="MULTI_TAX_1",
+                line_number=1,
+                account_code="62000",
+                debit_credit=DebitCredit.DEBIT,
+                amount=Decimal("60.00"),
+                currency="EUR",
+                exchange_rate_local=Decimal("0.850000"),
+                exchange_rate_group=Decimal("1.100000"),
+                amount_local=Decimal("51.00"),
+                amount_group=Decimal("66.00"),
+            ),
+            LineItem(
+                line_id="L2",
+                entry_id="MULTI_TAX_1",
+                line_number=2,
+                account_code="64000",
+                debit_credit=DebitCredit.DEBIT,
+                amount=Decimal("40.00"),
+                currency="EUR",
+                exchange_rate_local=Decimal("0.850000"),
+                exchange_rate_group=Decimal("1.100000"),
+                amount_local=Decimal("34.00"),
+                amount_group=Decimal("44.00"),
+            ),
+            LineItem(
+                line_id="L3",
+                entry_id="MULTI_TAX_1",
+                line_number=3,
+                account_code="20000",
+                debit_credit=DebitCredit.CREDIT,
+                amount=Decimal("100.00"),
+                currency="EUR",
+                exchange_rate_local=Decimal("0.850000"),
+                exchange_rate_group=Decimal("1.100000"),
+                amount_local=Decimal("85.00"),
+                amount_group=Decimal("110.00"),
+            ),
         ],
     )
     updated = eng.apply_tax_to_entry(entry, jurisdiction=TaxJurisdiction.IN_GST, is_purchase=True)
@@ -292,10 +374,30 @@ def test_tax_engine_in_gst_multiline_and_three_currency_triad():
 
     # Tax return period filtering + 22300 support + exclude 61xxx/65xxx
     payroll = JournalEntry(
-        entry_id="PAY_61", batch_id="B1", company_code="1000", document_number="PAY1", posting_date="2026-05-12", document_date="2026-05-12", created_at="2026-05-12T00:00:00Z",
+        entry_id="PAY_61",
+        batch_id="B1",
+        company_code="1000",
+        document_number="PAY1",
+        posting_date="2026-05-12",
+        document_date="2026-05-12",
+        created_at="2026-05-12T00:00:00Z",
         lines=[
-            LineItem(line_id="P1", entry_id="PAY_61", line_number=1, account_code="61000", debit_credit=DebitCredit.DEBIT, amount=Decimal("9000.00")),
-            LineItem(line_id="P2", entry_id="PAY_61", line_number=2, account_code="10100", debit_credit=DebitCredit.CREDIT, amount=Decimal("9000.00")),
+            LineItem(
+                line_id="P1",
+                entry_id="PAY_61",
+                line_number=1,
+                account_code="61000",
+                debit_credit=DebitCredit.DEBIT,
+                amount=Decimal("9000.00"),
+            ),
+            LineItem(
+                line_id="P2",
+                entry_id="PAY_61",
+                line_number=2,
+                account_code="10100",
+                debit_credit=DebitCredit.CREDIT,
+                amount=Decimal("9000.00"),
+            ),
         ],
     )
     out_of_period = updated.model_copy(deep=True)
@@ -341,6 +443,7 @@ def test_round_trip_arbitrary_n_entities_and_anomaly_calibration():
     coa = ChartOfAccounts.create_default()
     cal = BusinessCalendar()
     import numpy as np
+
     ctx = MutationContext(coa=coa, calendar=cal, rng=np.random.default_rng(1))
     batch = BaseSynthesisEngine(coa=coa, seed=1).generate_batch(target_entry_count=40)
 
@@ -359,7 +462,13 @@ def test_round_trip_arbitrary_n_entities_and_anomaly_calibration():
 
 def test_mdm_documents_remediation_connectors():
     # Sybil suffix collision check
-    v = VendorMaster(vendor_id="V_TST", name="Precision Tooling & Equipment Inc", tax_id="12-3456789", bank_routing_number="021000021", bank_account_number="123456789")
+    v = VendorMaster(
+        vendor_id="V_TST",
+        name="Precision Tooling & Equipment Inc",
+        tax_id="12-3456789",
+        bank_routing_number="021000021",
+        bank_account_number="123456789",
+    )
     syb, _ = VendorSybilMutator.mutate(v)
     assert syb.name != v.name
 
@@ -374,21 +483,50 @@ def test_mdm_documents_remediation_connectors():
     entry = BaseSynthesisEngine(seed=10).generate_batch(target_entry_count=5).entries[0]
     with tempfile.TemporaryDirectory() as tmp:
         inj = MultimodalMismatchInjector(seed=10)
-        res_g, e_g = inj.generate_invoice_for_entry(entry.model_copy(deep=True), Path(tmp) / "ghost.pdf", DocumentMismatchType.GHOST_LINE_ITEM)
+        res_g, e_g = inj.generate_invoice_for_entry(
+            entry.model_copy(deep=True), Path(tmp) / "ghost.pdf", DocumentMismatchType.GHOST_LINE_ITEM
+        )
         assert res_g.is_mismatched and "GHOST_LINE_ITEM" in e_g.anomaly_ids
-        res_p, e_p = inj.generate_invoice_for_entry(entry.model_copy(deep=True), Path(tmp) / "post.pdf", DocumentMismatchType.POST_DATED_SIGNATURE)
+        res_p, e_p = inj.generate_invoice_for_entry(
+            entry.model_copy(deep=True), Path(tmp) / "post.pdf", DocumentMismatchType.POST_DATED_SIGNATURE
+        )
         assert res_p.is_mismatched and "POST_DATED_SIGNATURE" in e_p.anomaly_ids
-        wb_res = FinancialPDFGenerator().generate_waybill_pdf("WB-1", "SO-1", "MAT-1", Decimal("10"), "2026-04-01", Path(tmp) / "wb.pdf")
+        wb_res = FinancialPDFGenerator().generate_waybill_pdf(
+            "WB-1", "SO-1", "MAT-1", Decimal("10"), "2026-04-01", Path(tmp) / "wb.pdf"
+        )
         assert wb_res.document_type == DocumentArtifactType.WAYBILL_PDF and wb_res.file_path.exists()
         # Multi-page (>24 line items)
-        items = [DocumentItemLine(item_no=i + 1, description=f"Item {i+1}", quantity=Decimal("1"), unit_price=Decimal("10"), total_price=Decimal("10")) for i in range(30)]
-        inv_multi = SyntheticInvoiceData(invoice_number="INV-MP", invoice_date="2026-05-01", vendor_name="V", vendor_tax_id="1", vendor_routing="1", vendor_account="1", customer_name="C", currency="EUR", items=items, subtotal=Decimal("300"), total_amount=Decimal("300"))
+        items = [
+            DocumentItemLine(
+                item_no=i + 1,
+                description=f"Item {i + 1}",
+                quantity=Decimal("1"),
+                unit_price=Decimal("10"),
+                total_price=Decimal("10"),
+            )
+            for i in range(30)
+        ]
+        inv_multi = SyntheticInvoiceData(
+            invoice_number="INV-MP",
+            invoice_date="2026-05-01",
+            vendor_name="V",
+            vendor_tax_id="1",
+            vendor_routing="1",
+            vendor_account="1",
+            customer_name="C",
+            currency="EUR",
+            items=items,
+            subtotal=Decimal("300"),
+            total_amount=Decimal("300"),
+        )
         mp_path = Path(tmp) / "multi.pdf"
         FinancialPDFGenerator().generate_invoice_pdf(inv_multi, mp_path)
         assert b"/Count 2" in mp_path.read_bytes()
 
     # Remediation SQLite trigger works end-to-end
-    patch_shrink = RemediationAdvisor.advise_for_finding({"finding_type": "INVENTORY_SHRINKAGE_CONCEALMENT", "description": "shrinkage"})
+    patch_shrink = RemediationAdvisor.advise_for_finding(
+        {"finding_type": "INVENTORY_SHRINKAGE_CONCEALMENT", "description": "shrinkage"}
+    )
     assert HealingLoopRunner.verify_patch(patch_shrink).is_healed is True
 
     # OData unreachable fallback stays safe
@@ -402,7 +540,15 @@ def test_offline_web_gui_http_endpoints_and_security(tmp_path: Path):
     orig_out = web_gui.state.output_dir
     try:
         web_gui.state.output_dir = tmp_path
-        web_gui.state.generate(count=40, anomaly_rate=0.05, seed=42, enable_wht=True, tax_jurisdiction="IN_GST", multi_currency=True, fagl_fcv=True)
+        web_gui.state.generate(
+            count=40,
+            anomaly_rate=0.05,
+            seed=42,
+            enable_wht=True,
+            tax_jurisdiction="IN_GST",
+            multi_currency=True,
+            fagl_fcv=True,
+        )
 
         class _SilentServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
             allow_reuse_address = True

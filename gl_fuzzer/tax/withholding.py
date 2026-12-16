@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from decimal import Decimal, ROUND_HALF_UP
-from typing import Dict, Optional, Tuple
 import uuid
+from decimal import ROUND_HALF_UP, Decimal
 
 from gl_fuzzer.models.journal import DebitCredit, JournalEntry, LineItem
 from gl_fuzzer.models.manifest import AnomalyType
@@ -19,13 +18,13 @@ class WithholdingTaxEngine:
     """Calculates statutory withholding tax on vendor payments and contracts."""
 
     # Standard withholding tax statutory rates
-    WHT_SCHEDULES: Dict[str, Decimal] = {
+    WHT_SCHEDULES: dict[str, Decimal] = {
         "SEC_194C_INDIVIDUAL": Decimal("0.01"),  # Contractor Individual: 1%
-        "SEC_194C_COMPANY": Decimal("0.02"),     # Contractor Corporate: 2%
-        "SEC_194J_PROFESSIONAL": Decimal("0.10"),# Professional/Technical Services: 10%
-        "FATCA_BACKUP_WHT": Decimal("0.24"),     # US IRS Backup Withholding: 24%
-        "FOREIGN_PAYEE_WHT": Decimal("0.30"),    # Non-resident withholding: 30%
-        "STANDARD_SERVICES": Decimal("0.10"),    # Standard 10% benchmark
+        "SEC_194C_COMPANY": Decimal("0.02"),  # Contractor Corporate: 2%
+        "SEC_194J_PROFESSIONAL": Decimal("0.10"),  # Professional/Technical Services: 10%
+        "FATCA_BACKUP_WHT": Decimal("0.24"),  # US IRS Backup Withholding: 24%
+        "FOREIGN_PAYEE_WHT": Decimal("0.30"),  # Non-resident withholding: 30%
+        "STANDARD_SERVICES": Decimal("0.10"),  # Standard 10% benchmark
     }
 
     # Minimum threshold below which WHT is exempt
@@ -37,10 +36,10 @@ class WithholdingTaxEngine:
     def calculate_withholding(
         self,
         gross_invoice_amount: Decimal,
-        schedule_name: Optional[str] = None,
-    ) -> Tuple[Decimal, Decimal, TaxCalculationResult]:
+        schedule_name: str | None = None,
+    ) -> tuple[Decimal, Decimal, TaxCalculationResult]:
         """Calculates WHT deduction on gross invoice amount.
-        
+
         Returns:
             Tuple of (net_cash_payment, wht_amount, TaxCalculationResult)
         """
@@ -96,11 +95,11 @@ class WithholdingTaxEngine:
     def apply_wht_to_payment_entry(
         self,
         entry: JournalEntry,
-        schedule_name: Optional[str] = None,
+        schedule_name: str | None = None,
         inject_evasion_anomaly: bool = False,
     ) -> JournalEntry:
         """Transforms a standard vendor payment voucher (KZ) into a WHT-deducted voucher.
-        
+
         Splits credit leg into:
             Cr Operating Cash (net amount)
             Cr Withholding Tax Payable (WHT amount)

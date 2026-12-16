@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from decimal import Decimal, ROUND_HALF_UP
-from typing import Any, Dict, List, Optional, Tuple
+from decimal import ROUND_HALF_UP, Decimal
+
 import numpy as np
 
 from gl_fuzzer.models.coa import ChartOfAccounts
@@ -21,7 +21,7 @@ class TabularVAESynthesizer:
         hidden_dim: int = 16,
         learning_rate: float = 0.01,
         beta_kl: float = 0.1,
-        seed: Optional[int] = 42,
+        seed: int | None = 42,
     ):
         self.input_dim = input_dim
         self.latent_dim = latent_dim
@@ -32,8 +32,8 @@ class TabularVAESynthesizer:
         self.rng = np.random.default_rng(seed)
 
         # Normalization parameters
-        self.mean_x: Optional[np.ndarray] = None
-        self.std_x: Optional[np.ndarray] = None
+        self.mean_x: np.ndarray | None = None
+        self.std_x: np.ndarray | None = None
 
         # Weights initialization (Xavier / He)
         scale_enc = np.sqrt(2.0 / (input_dim + hidden_dim))
@@ -56,8 +56,8 @@ class TabularVAESynthesizer:
         self.b_out = np.zeros(input_dim)
 
         # Adam optimizer moments
-        self.m: Dict[str, np.ndarray] = {}
-        self.v: Dict[str, np.ndarray] = {}
+        self.m: dict[str, np.ndarray] = {}
+        self.v: dict[str, np.ndarray] = {}
         for param in ["W_enc", "b_enc", "W_mu", "b_mu", "W_logvar", "b_logvar", "W_dec", "b_dec", "W_out", "b_out"]:
             shape = getattr(self, param).shape
             self.m[param] = np.zeros(shape)
@@ -65,18 +65,18 @@ class TabularVAESynthesizer:
         self.t: int = 0
         self.is_fitted: bool = False
 
-    def _encode(self, X: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    def _encode(self, X: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         h = np.tanh(X @ self.W_enc + self.b_enc)
         mu = h @ self.W_mu + self.b_mu
         logvar = np.clip(h @ self.W_logvar + self.b_logvar, -10.0, 10.0)
         return h, mu, logvar
 
-    def _decode(self, z: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    def _decode(self, z: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         h_dec = np.tanh(z @ self.W_dec + self.b_dec)
         x_recon = h_dec @ self.W_out + self.b_out
         return h_dec, x_recon
 
-    def fit(self, X: Optional[np.ndarray] = None, epochs: int = 25, batch_size: int = 32) -> TabularVAESynthesizer:
+    def fit(self, X: np.ndarray | None = None, epochs: int = 25, batch_size: int = 32) -> TabularVAESynthesizer:
         """Trains the TVAE parameters via mini-batch SGD with Adam optimizer."""
         if X is None or len(X) < 10:
             # Synthetic feature matrix: [log_amount, line_count, day_of_month, cycle_idx]
@@ -144,11 +144,16 @@ class TabularVAESynthesizer:
                 # Adam update
                 self.t += 1
                 grads = {
-                    "W_enc": dW_enc, "b_enc": db_enc,
-                    "W_mu": dW_mu, "b_mu": db_mu,
-                    "W_logvar": dW_logvar, "b_logvar": db_logvar,
-                    "W_dec": dW_dec, "b_dec": db_dec,
-                    "W_out": dW_out, "b_out": db_out,
+                    "W_enc": dW_enc,
+                    "b_enc": db_enc,
+                    "W_mu": dW_mu,
+                    "b_mu": db_mu,
+                    "W_logvar": dW_logvar,
+                    "b_logvar": db_logvar,
+                    "W_dec": dW_dec,
+                    "b_dec": db_dec,
+                    "W_out": dW_out,
+                    "b_out": db_out,
                 }
                 for k, g in grads.items():
                     # Clip gradients for stability
@@ -184,31 +189,33 @@ class TabularVAESynthesizer:
     def synthesize_adversarial_vouchers(
         self,
         count: int = 20,
-        coa: Optional[ChartOfAccounts] = None,
+        coa: ChartOfAccounts | None = None,
         company_code: str = "1000",
-    ) -> List[JournalEntry]:
+    ) -> list[JournalEntry]:
         """Synthesizes adversarial journal vouchers from perturbed TVAE latent space."""
         features = self.sample(count=count, perturb_manifold=True, perturbation_scale=3.2)
-        entries: List[JournalEntry] = []
+        entries: list[JournalEntry] = []
         now_utc = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
         for i, row in enumerate(features):
             log_amt, line_cnt, day, cyc_idx = row
-            amt = Decimal(str(max(10.0, round(float(np.exp(log_amt)), 2)))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            amt = Decimal(str(max(10.0, round(float(np.exp(log_amt)), 2)))).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
             day_clamped = max(1, min(28, int(round(day))))
             doc_date = f"2026-09-{day_clamped:02d}"
-            entry_id = f"DOC_TVAE_ADV_{i+1:05d}"
+            entry_id = f"DOC_TVAE_ADV_{i + 1:05d}"
 
             entry = JournalEntry(
                 entry_id=entry_id,
                 batch_id=f"BATCH_TVAE_{20260900 + day_clamped}",
                 company_code=company_code,
                 document_type=DocumentType.MJE,
-                document_number=f"TV{i+1:08d}",
+                document_number=f"TV{i + 1:08d}",
                 posting_date=doc_date,
                 document_date=doc_date,
                 created_at=now_utc,
-                header_text=f"TVAE Latent Adversarial Voucher #{i+1}",
+                header_text=f"TVAE Latent Adversarial Voucher #{i + 1}",
                 business_cycle="R2R",
                 is_anomaly=True,
                 anomaly_ids=["ANOM_TVAE_LATENT_MANIFOLD_PERTURBATION"],

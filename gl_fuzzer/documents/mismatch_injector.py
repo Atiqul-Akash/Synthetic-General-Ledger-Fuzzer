@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
+import random
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
-import random
-from typing import Any, Dict, List, Optional, Tuple
 
-from gl_fuzzer.models.journal import JournalEntry, LineItem, DocumentType, DebitCredit
 from gl_fuzzer.documents.models import (
     DocumentItemLine,
     DocumentMismatchType,
@@ -16,6 +14,7 @@ from gl_fuzzer.documents.models import (
     SyntheticInvoiceData,
 )
 from gl_fuzzer.documents.pdf_generator import FinancialPDFGenerator
+from gl_fuzzer.models.journal import JournalEntry
 
 
 class MultimodalMismatchInjector:
@@ -30,7 +29,7 @@ class MultimodalMismatchInjector:
         entry: JournalEntry,
         output_pdf_path: Path,
         mismatch: DocumentMismatchType = DocumentMismatchType.NO_MISMATCH,
-    ) -> Tuple[SyntheticDocumentResult, JournalEntry]:
+    ) -> tuple[SyntheticDocumentResult, JournalEntry]:
         """Generates a PDF invoice synchronized with a JournalEntry, optionally injecting discrepancies."""
         total_amt = entry.total_debits
         vendor_name = entry.header_text or "Apex Logistics Corporation"

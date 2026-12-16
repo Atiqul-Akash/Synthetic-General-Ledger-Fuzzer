@@ -1,6 +1,7 @@
 """Desktop GUI LegacyTabMixin."""
 
 from __future__ import annotations
+
 """Enterprise General Ledger Fuzzer - Native Desktop GUI (Tkinter/ttk).
 
 Provides a modern, zero-confusion desktop interface for synthesizing GL batches,
@@ -9,22 +10,11 @@ running SOX-404 forensic audit tests, and exporting ERP-ready datasets.
 """
 
 
-from decimal import Decimal
-import json
-import os
-from pathlib import Path
-import random
-import subprocess
-import sys
 import threading
 import tkinter as tk
-from tkinter import ttk, messagebox, filedialog
-from typing import Any, Dict, List, Optional
-
-from gl_fuzzer.paths import get_app_data_dir
-from gl_fuzzer.web_gui import GLAppState
-
-
+from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
+from typing import Any
 
 
 class LegacyTabMixin:
@@ -63,14 +53,18 @@ class LegacyTabMixin:
 
         ttk.Label(left_col, text="Item / Record Count:").pack(anchor=tk.W)
         self.legacy_count_var = tk.IntVar(value=5)
-        ttk.Spinbox(left_col, from_=1, to=100, textvariable=self.legacy_count_var, width=10).pack(anchor=tk.W, pady=(2, 6))
+        ttk.Spinbox(left_col, from_=1, to=100, textvariable=self.legacy_count_var, width=10).pack(
+            anchor=tk.W, pady=(2, 6)
+        )
 
         ttk.Label(left_col, text="Transaction Dollar Amount:").pack(anchor=tk.W)
         self.legacy_amount_var = tk.DoubleVar(value=12500.50)
         ttk.Entry(left_col, textvariable=self.legacy_amount_var, width=15).pack(anchor=tk.W, pady=(2, 10))
 
         # Fuzzing checkboxes
-        ttk.Label(left_col, text="Protocol Mutation / Fuzzing:", font=("Segoe UI", 9, "bold")).pack(anchor=tk.W, pady=(2, 2))
+        ttk.Label(left_col, text="Protocol Mutation / Fuzzing:", font=("Segoe UI", 9, "bold")).pack(
+            anchor=tk.W, pady=(2, 2)
+        )
         self.fuzz_delim_var = tk.BooleanVar(value=False)
         ttk.Checkbutton(left_col, text="Delimiter Swapping", variable=self.fuzz_delim_var).pack(anchor=tk.W)
         self.fuzz_env_var = tk.BooleanVar(value=False)
@@ -123,14 +117,22 @@ class LegacyTabMixin:
         amount = self.legacy_amount_var.get()
 
         anoms = []
-        if self.fuzz_delim_var.get(): anoms.append("DELIMITER_CORRUPTION")
-        if self.fuzz_env_var.get(): anoms.append("ENVELOPE_TRUNCATION")
-        if self.fuzz_seg_var.get(): anoms.append("SEGMENT_COUNT_DESYNC")
-        if self.fuzz_buf_var.get(): anoms.append("BUFFER_OVERFLOW")
-        if self.fuzz_sign_var.get(): anoms.append("EBCDIC_SIGN_CORRUPTION")
-        if self.fuzz_hash_var.get(): anoms.append("HASH_TOTAL_DESYNC")
-        if self.fuzz_width_var.get(): anoms.append("FIXED_WIDTH_OVERFLOW")
-        if self.fuzz_null_var.get(): anoms.append("NULL_BYTE_INJECTION")
+        if self.fuzz_delim_var.get():
+            anoms.append("DELIMITER_CORRUPTION")
+        if self.fuzz_env_var.get():
+            anoms.append("ENVELOPE_TRUNCATION")
+        if self.fuzz_seg_var.get():
+            anoms.append("SEGMENT_COUNT_DESYNC")
+        if self.fuzz_buf_var.get():
+            anoms.append("BUFFER_OVERFLOW")
+        if self.fuzz_sign_var.get():
+            anoms.append("EBCDIC_SIGN_CORRUPTION")
+        if self.fuzz_hash_var.get():
+            anoms.append("HASH_TOTAL_DESYNC")
+        if self.fuzz_width_var.get():
+            anoms.append("FIXED_WIDTH_OVERFLOW")
+        if self.fuzz_null_var.get():
+            anoms.append("NULL_BYTE_INJECTION")
 
         self.btn_gen_legacy.config(state=tk.DISABLED)
         self.lbl_legacy_status.config(text="Serializing protocol stream...")
@@ -150,9 +152,11 @@ class LegacyTabMixin:
 
         threading.Thread(target=_worker, daemon=True).start()
 
-    def _on_legacy_protocol_completed(self, data: Dict[str, Any]):
+    def _on_legacy_protocol_completed(self, data: dict[str, Any]):
         self.btn_gen_legacy.config(state=tk.NORMAL)
-        self.lbl_legacy_status.config(text=f"Generated {data.get('byte_size')} bytes ({data.get('record_count')} records).")
+        self.lbl_legacy_status.config(
+            text=f"Generated {data.get('byte_size')} bytes ({data.get('record_count')} records)."
+        )
         self.txt_legacy_results.delete("1.0", tk.END)
 
         header = f"# PROTOCOL: {data.get('protocol')} | BYTES: {data.get('byte_size')} | ENCODING: {data.get('encoding')} | ANOMALIES: {data.get('anomalies')}\n"
@@ -185,9 +189,9 @@ class LegacyTabMixin:
             file_path_str = self._last_legacy_data.get("file_path")
             if file_path_str and Path(file_path_str).exists():
                 import shutil
+
                 shutil.copyfile(file_path_str, dest)
             else:
                 with open(dest, "w", encoding="utf-8") as f:
                     f.write(self._last_legacy_data.get("preview", ""))
             messagebox.showinfo("Export Successful", f"Saved to:\n{dest}")
-

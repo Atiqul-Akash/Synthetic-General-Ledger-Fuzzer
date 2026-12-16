@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Iterable, Optional
 
 import numpy as np
 
@@ -14,7 +14,7 @@ from gl_fuzzer.models.journal import DebitCredit, DocumentType, JournalEntry, Li
 class ReversalGenerator:
     """Generates linked SAP-style FB08/F.80 reversal documents (standard flip-side or XNEGP negative)."""
 
-    def __init__(self, rng: Optional[np.random.Generator] = None) -> None:
+    def __init__(self, rng: np.random.Generator | None = None) -> None:
         self.rng = rng if rng is not None else np.random.default_rng(42)
 
     def reverse_entry(
@@ -22,7 +22,7 @@ class ReversalGenerator:
         original: JournalEntry,
         reason: str = "01",
         negative_posting: bool = False,
-        reversal_date: Optional[str] = None,
+        reversal_date: str | None = None,
     ) -> JournalEntry:
         """Create a balanced reversal document linked to `original` via STBLG/STJAH."""
         orig_dt = date.fromisoformat(original.posting_date)

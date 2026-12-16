@@ -1,6 +1,7 @@
 """Desktop GUI EnterpriseTabMixin."""
 
 from __future__ import annotations
+
 """Enterprise General Ledger Fuzzer - Native Desktop GUI (Tkinter/ttk).
 
 Provides a modern, zero-confusion desktop interface for synthesizing GL batches,
@@ -9,22 +10,10 @@ running SOX-404 forensic audit tests, and exporting ERP-ready datasets.
 """
 
 
-from decimal import Decimal
-import json
-import os
-from pathlib import Path
-import random
-import subprocess
-import sys
 import threading
 import tkinter as tk
-from tkinter import ttk, messagebox, filedialog
-from typing import Any, Dict, List, Optional
-
-from gl_fuzzer.paths import get_app_data_dir
-from gl_fuzzer.web_gui import GLAppState
-
-
+from tkinter import messagebox, ttk
+from typing import Any
 
 
 class EnterpriseTabMixin:
@@ -44,19 +33,27 @@ class EnterpriseTabMixin:
         self.fuzz_target_var = tk.StringVar(value="mock")
         target_box = ttk.Frame(left_col)
         target_box.pack(anchor=tk.W, pady=(2, 8))
-        ttk.Radiobutton(target_box, text="Mock ERP App (HTTP/OData)", variable=self.fuzz_target_var, value="mock").pack(side=tk.LEFT, padx=(0, 10))
-        ttk.Radiobutton(target_box, text="SQLite Ledger (ACID / SQLi)", variable=self.fuzz_target_var, value="sqlite").pack(side=tk.LEFT)
+        ttk.Radiobutton(target_box, text="Mock ERP App (HTTP/OData)", variable=self.fuzz_target_var, value="mock").pack(
+            side=tk.LEFT, padx=(0, 10)
+        )
+        ttk.Radiobutton(
+            target_box, text="SQLite Ledger (ACID / SQLi)", variable=self.fuzz_target_var, value="sqlite"
+        ).pack(side=tk.LEFT)
 
         params_frame = ttk.Frame(left_col)
         params_frame.pack(fill=tk.X, pady=(0, 8))
 
         ttk.Label(params_frame, text="Campaign Iterations:").grid(row=0, column=0, sticky=tk.W, pady=2)
         self.fuzz_iterations_var = tk.IntVar(value=3)
-        ttk.Spinbox(params_frame, from_=1, to=20, textvariable=self.fuzz_iterations_var, width=8).grid(row=0, column=1, sticky=tk.W, padx=6)
+        ttk.Spinbox(params_frame, from_=1, to=20, textvariable=self.fuzz_iterations_var, width=8).grid(
+            row=0, column=1, sticky=tk.W, padx=6
+        )
 
         ttk.Label(params_frame, text="Vouchers / Iteration:").grid(row=1, column=0, sticky=tk.W, pady=2)
         self.fuzz_count_var = tk.IntVar(value=50)
-        ttk.Spinbox(params_frame, from_=10, to=500, increment=25, textvariable=self.fuzz_count_var, width=8).grid(row=1, column=1, sticky=tk.W, padx=6)
+        ttk.Spinbox(params_frame, from_=10, to=500, increment=25, textvariable=self.fuzz_count_var, width=8).grid(
+            row=1, column=1, sticky=tk.W, padx=6
+        )
 
         self.btn_fuzz = tk.Button(
             left_col,
@@ -76,7 +73,9 @@ class EnterpriseTabMixin:
         ttk.Label(left_col, textvariable=self.fuzz_progress_var, style="Muted.TLabel").pack(anchor=tk.W)
 
         # Fuzzing results display
-        ttk.Label(left_col, text="Fuzzing Campaign Telemetry & Findings:", font=("Segoe UI", 9, "bold")).pack(anchor=tk.W, pady=(8, 2))
+        ttk.Label(left_col, text="Fuzzing Campaign Telemetry & Findings:", font=("Segoe UI", 9, "bold")).pack(
+            anchor=tk.W, pady=(8, 2)
+        )
         self.txt_fuzz_results = tk.Text(left_col, height=12, width=45, font=("Consolas", 9), relief="solid", bd=1)
         self.txt_fuzz_results.pack(fill=tk.BOTH, expand=True)
         self.txt_fuzz_results.insert(tk.END, "Ready to launch adaptive fuzzing against simulated target.")
@@ -90,7 +89,13 @@ class EnterpriseTabMixin:
 
         ttk.Label(tax_opts, text="Jurisdiction:").grid(row=0, column=0, sticky=tk.W)
         self.tax_report_jur_var = tk.StringVar(value="EU_DE")
-        tax_report_combo = ttk.Combobox(tax_opts, textvariable=self.tax_report_jur_var, values=["EU_DE", "US_CA", "UK", "IN_GST", "GLOBAL"], state="readonly", width=10)
+        tax_report_combo = ttk.Combobox(
+            tax_opts,
+            textvariable=self.tax_report_jur_var,
+            values=["EU_DE", "US_CA", "UK", "IN_GST", "GLOBAL"],
+            state="readonly",
+            width=10,
+        )
         tax_report_combo.grid(row=0, column=1, sticky=tk.W, padx=6)
 
         ttk.Label(tax_opts, text="Period:").grid(row=0, column=2, sticky=tk.W, padx=(8, 0))
@@ -119,9 +124,15 @@ class EnterpriseTabMixin:
         conn_frame = ttk.LabelFrame(right_col, text="ERP Connectors & Real-Time Streaming Sinks", padding=10)
         conn_frame.pack(fill=tk.BOTH, expand=True, pady=(6, 0))
 
-        ttk.Label(conn_frame, text="Bidirectional Connectivity Probing (SAP OData, RFC, Oracle REST, Kafka):", style="Muted.TLabel").pack(anchor=tk.W)
+        ttk.Label(
+            conn_frame,
+            text="Bidirectional Connectivity Probing (SAP OData, RFC, Oracle REST, Kafka):",
+            style="Muted.TLabel",
+        ).pack(anchor=tk.W)
 
-        self.btn_probe_conn = ttk.Button(conn_frame, text="🔌 Probe ERP Connectors & Streaming Broker", command=self._probe_connectors)
+        self.btn_probe_conn = ttk.Button(
+            conn_frame, text="🔌 Probe ERP Connectors & Streaming Broker", command=self._probe_connectors
+        )
         self.btn_probe_conn.pack(fill=tk.X, pady=(6, 6))
 
         self.txt_conn_results = tk.Text(conn_frame, height=6, width=45, font=("Consolas", 9), relief="solid", bd=1)
@@ -147,7 +158,7 @@ class EnterpriseTabMixin:
 
         threading.Thread(target=_worker, daemon=True).start()
 
-    def _on_fuzzing_completed(self, report: Dict[str, Any]):
+    def _on_fuzzing_completed(self, report: dict[str, Any]):
         self.btn_fuzz.config(state=tk.NORMAL)
         self.fuzz_progress_var.set("Fuzzing campaign completed!")
 
@@ -158,13 +169,13 @@ class EnterpriseTabMixin:
         coverage = report.get("rule_coverage_percent", report.get("unique_rules_exercised", 0.0))
 
         lines = [
-            f"Campaign Status: COMPLETED",
+            "Campaign Status: COMPLETED",
             f"Total Entries Posted: {total_posted}",
             f"Bypasses Detected:    {bypasses}",
             f"Application Crashes:  {crashes}",
             f"Rule Coverage:        {coverage:.1f}%",
-            f"",
-            f"--- Active Mutator Weights ---",
+            "",
+            "--- Active Mutator Weights ---",
         ]
         weights = report.get("mutator_weights", {})
         for mut, w in weights.items():
@@ -217,7 +228,7 @@ class EnterpriseTabMixin:
 
         threading.Thread(target=_worker, daemon=True).start()
 
-    def _on_tax_report_completed(self, report: Dict[str, Any]):
+    def _on_tax_report_completed(self, report: dict[str, Any]):
         self.btn_tax_report.config(state=tk.NORMAL)
         self.txt_tax_results.delete("1.0", tk.END)
 
@@ -252,14 +263,16 @@ class EnterpriseTabMixin:
         lines = []
 
         try:
-            from gl_fuzzer.connectors import ODataV4Connector, SAPRFCConnector, OracleRESTConnector
-            from gl_fuzzer.streaming import EmbeddedKafkaBroker, KafkaGLPublisher
+            from gl_fuzzer.connectors import ODataV4Connector, OracleRESTConnector, SAPRFCConnector
+            from gl_fuzzer.streaming import KafkaGLPublisher
 
             # SAP OData Probe
             sap_odata = ODataV4Connector()
             odata_ok = sap_odata.connect()
-            balances = sap_odata.fetch_account_balances('1000', 2026)
-            lines.append(f"[SAP OData API]:      Connected: {odata_ok} | Entities: {len(balances)} accounts synchronized")
+            balances = sap_odata.fetch_account_balances("1000", 2026)
+            lines.append(
+                f"[SAP OData API]:      Connected: {odata_ok} | Entities: {len(balances)} accounts synchronized"
+            )
 
             # SAP RFC Probe
             sap_rfc = SAPRFCConnector()

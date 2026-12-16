@@ -1,15 +1,16 @@
 """Unit tests for P2P, O2C, and R2R accounting cycle generators."""
 
 from decimal import Decimal
+
 import numpy as np
 import pytest
 
-from gl_fuzzer.models.coa import ChartOfAccounts
-from gl_fuzzer.generators.distributions import BusinessCalendar, LogNormalAmountGenerator
-from gl_fuzzer.generators.p2p_cycle import P2PCycleGenerator
-from gl_fuzzer.generators.o2c_cycle import O2CCycleGenerator
-from gl_fuzzer.generators.r2r_cycle import R2RCycleGenerator
 from gl_fuzzer.generators.base_engine import BaseSynthesisEngine
+from gl_fuzzer.generators.distributions import BusinessCalendar, LogNormalAmountGenerator
+from gl_fuzzer.generators.o2c_cycle import O2CCycleGenerator
+from gl_fuzzer.generators.p2p_cycle import P2PCycleGenerator
+from gl_fuzzer.generators.r2r_cycle import R2RCycleGenerator
+from gl_fuzzer.models.coa import ChartOfAccounts
 
 
 @pytest.fixture
@@ -55,7 +56,9 @@ def test_o2c_full_flow(test_setup):
     coa, calendar, amount_gen, rng = test_setup
     o2c = O2CCycleGenerator(coa=coa, calendar=calendar, amount_gen=amount_gen, rng=rng)
 
-    entries = o2c.generate_full_o2c_flow(batch_id="TEST_B1", fixed_amount=Decimal("10000.00"), fixed_customer="CUST_TEST")
+    entries = o2c.generate_full_o2c_flow(
+        batch_id="TEST_B1", fixed_amount=Decimal("10000.00"), fixed_customer="CUST_TEST"
+    )
     assert len(entries) == 3
 
     gi, bill, pay = entries
@@ -100,6 +103,7 @@ def test_o2c_generate_customer_payment(test_setup):
 
 def test_calendar_snap_to_weekday(test_setup):
     from datetime import date
+
     coa, calendar, amount_gen, rng = test_setup
     # Saturday 2026-01-03 should snap to Monday 2026-01-05
     sat = date(2026, 1, 3)

@@ -2,19 +2,18 @@
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional
 import numpy as np
 
+from gl_fuzzer.anomalies.anomalous_pairings import AnomalousPairingsMutator
+from gl_fuzzer.anomalies.base_mutator import BaseAnomalyMutator, MutationContext
+from gl_fuzzer.anomalies.benford_skew import BenfordSkewMutator
+from gl_fuzzer.anomalies.ghost_entries import GhostEntriesMutator
+from gl_fuzzer.anomalies.round_tripping import CircularRoundTrippingMutator
+from gl_fuzzer.anomalies.smurfing import SmurfingMutator
+from gl_fuzzer.generators.distributions import BusinessCalendar
 from gl_fuzzer.models.coa import ChartOfAccounts
 from gl_fuzzer.models.journal import Batch
 from gl_fuzzer.models.manifest import AnomalyRecord, AnomalyType
-from gl_fuzzer.generators.distributions import BusinessCalendar
-from gl_fuzzer.anomalies.base_mutator import BaseAnomalyMutator, MutationContext
-from gl_fuzzer.anomalies.smurfing import SmurfingMutator
-from gl_fuzzer.anomalies.ghost_entries import GhostEntriesMutator
-from gl_fuzzer.anomalies.benford_skew import BenfordSkewMutator
-from gl_fuzzer.anomalies.anomalous_pairings import AnomalousPairingsMutator
-from gl_fuzzer.anomalies.round_tripping import CircularRoundTrippingMutator
 
 
 class AnomalyPipeline:
@@ -22,9 +21,9 @@ class AnomalyPipeline:
 
     def __init__(
         self,
-        coa: Optional[ChartOfAccounts] = None,
-        mutators: Optional[List[BaseAnomalyMutator]] = None,
-        seed: Optional[int] = None,
+        coa: ChartOfAccounts | None = None,
+        mutators: list[BaseAnomalyMutator] | None = None,
+        seed: int | None = None,
     ):
         self.coa = coa or ChartOfAccounts.create_default()
         self.rng = np.random.default_rng(seed)
@@ -44,14 +43,14 @@ class AnomalyPipeline:
         self,
         batch: Batch,
         overall_anomaly_rate: float = 0.05,
-        rates_per_type: Optional[Dict[AnomalyType, float]] = None,
-    ) -> List[AnomalyRecord]:
+        rates_per_type: dict[AnomalyType, float] | None = None,
+    ) -> list[AnomalyRecord]:
         if not batch.entries:
             return []
         if overall_anomaly_rate <= 0.0 and not rates_per_type:
             return []
 
-        all_records: List[AnomalyRecord] = []
+        all_records: list[AnomalyRecord] = []
         self.context.base_entry_count = len(batch.entries)
         rates = rates_per_type or {}
 
@@ -83,11 +82,20 @@ class AnomalyPipeline:
                 and round(self.context.base_entry_count * overall_anomaly_rate) >= 1
             ):
                 light_mutators = [
-                    m for m in self.mutators if m.anomaly_type in (AnomalyType.OFF_HOURS_GHOST_ENTRY, AnomalyType.ANOMALOUS_ACCOUNT_PAIRING, AnomalyType.BENFORD_SKEW)
+                    m
+                    for m in self.mutators
+                    if m.anomaly_type
+                    in (
+                        AnomalyType.OFF_HOURS_GHOST_ENTRY,
+                        AnomalyType.ANOMALOUS_ACCOUNT_PAIRING,
+                        AnomalyType.BENFORD_SKEW,
+                    )
                 ] or self.mutators
                 chosen = light_mutators[int(self.rng.integers(0, len(light_mutators)))]
                 self.context.strict_budget = False
-                all_records.extend(chosen.mutate(batch=batch, context=self.context, injection_rate=overall_anomaly_rate))
+                all_records.extend(
+                    chosen.mutate(batch=batch, context=self.context, injection_rate=overall_anomaly_rate)
+                )
         finally:
             self.context.strict_budget = False
 

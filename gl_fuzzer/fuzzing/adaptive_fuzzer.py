@@ -2,39 +2,39 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from decimal import Decimal, ROUND_HALF_UP
 import uuid
-from typing import Any, Dict, List, Optional
+from datetime import datetime, timezone
+from decimal import ROUND_HALF_UP, Decimal
+
 import numpy as np
 
-from gl_fuzzer.models.coa import ChartOfAccounts
-from gl_fuzzer.models.journal import Batch, DebitCredit, DocumentType, JournalEntry, LineItem
-from gl_fuzzer.models.manifest import AnomalyType
-from gl_fuzzer.generators.base_engine import BaseSynthesisEngine
-from gl_fuzzer.fuzzing.target import ERPExecutionTarget, TargetExecutionResult, TargetStatus
 from gl_fuzzer.fuzzing.oracle import CoverageOracle, CrashMonitor, FuzzingCampaignReport
+from gl_fuzzer.fuzzing.target import ERPExecutionTarget, TargetExecutionResult, TargetStatus
+from gl_fuzzer.generators.base_engine import BaseSynthesisEngine
+from gl_fuzzer.models.coa import ChartOfAccounts
+from gl_fuzzer.models.journal import DebitCredit, DocumentType, JournalEntry
+from gl_fuzzer.models.manifest import AnomalyType
 
 
 class AdaptiveMutator:
     """Evolutionary mutator adjusting mutation weights based on target crash and bypass signals."""
 
     OPERATORS = [
-        "BOUNDARY_DOA",           # Amounts at $9,999.99 or $10,000.01
-        "SQL_INJECTION",          # Malicious SQL payloads in text
-        "UNICODE_OVERFLOW",       # Oversized multibyte Unicode/emojis
-        "NULL_BYTE_INJECTION",    # Embedded \x00 strings
-        "CLOSED_PERIOD_PROBE",    # Posting to locked period 13
-        "DUPLICATE_KEY_COLLISION",# Duplicate document number
-        "NON_POSITIVE_AMOUNT",    # Line item with <= 0.00
-        "EXTREME_PRECISION",      # Sub-cent precision
-        "WHT_EVASION",            # Zero-WHT disbursement
-        "PHANTOM_PO",             # Invoice without GR
-        "ANOMALOUS_PAIRING",      # Prohibited account pairing
-        "INTERCOMPANY_ROUND_TRIP",# Circular intercompany loop
+        "BOUNDARY_DOA",  # Amounts at $9,999.99 or $10,000.01
+        "SQL_INJECTION",  # Malicious SQL payloads in text
+        "UNICODE_OVERFLOW",  # Oversized multibyte Unicode/emojis
+        "NULL_BYTE_INJECTION",  # Embedded \x00 strings
+        "CLOSED_PERIOD_PROBE",  # Posting to locked period 13
+        "DUPLICATE_KEY_COLLISION",  # Duplicate document number
+        "NON_POSITIVE_AMOUNT",  # Line item with <= 0.00
+        "EXTREME_PRECISION",  # Sub-cent precision
+        "WHT_EVASION",  # Zero-WHT disbursement
+        "PHANTOM_PO",  # Invoice without GR
+        "ANOMALOUS_PAIRING",  # Prohibited account pairing
+        "INTERCOMPANY_ROUND_TRIP",  # Circular intercompany loop
     ]
 
-    OPERATOR_TAG_MAP: Dict[str, str] = {
+    OPERATOR_TAG_MAP: dict[str, str] = {
         "BOUNDARY_DOA": AnomalyType.SMURFING_SPLIT_APPROVAL.value,
         "SQL_INJECTION": AnomalyType.SECURITY_FUZZ_CRASH.value,
         "UNICODE_OVERFLOW": AnomalyType.SECURITY_FUZZ_CRASH.value,
@@ -49,17 +49,17 @@ class AdaptiveMutator:
         "INTERCOMPANY_ROUND_TRIP": AnomalyType.CIRCULAR_INTERCOMPANY_ROUND_TRIP.value,
     }
 
-    def __init__(self, seed: Optional[int] = None):
+    def __init__(self, seed: int | None = None):
         self.rng = np.random.default_rng(seed)
         # Initialize uniform weights
-        self.weights: Dict[str, float] = {op: 1.0 for op in self.OPERATORS}
-        self.seen_doc_numbers: List[str] = []
+        self.weights: dict[str, float] = {op: 1.0 for op in self.OPERATORS}
+        self.seen_doc_numbers: list[str] = []
 
     def record_document_number(self, doc_num: str) -> None:
         if doc_num and len(self.seen_doc_numbers) < 500:
             self.seen_doc_numbers.append(doc_num)
 
-    def update_weights(self, results: List[TargetExecutionResult]) -> None:
+    def update_weights(self, results: list[TargetExecutionResult]) -> None:
         """Reinforces operators that triggered crashes or control bypasses."""
         for r in results:
             if r.status == TargetStatus.BYPASS_DETECTED:
@@ -92,6 +92,7 @@ class AdaptiveMutator:
     def mutate_entry(self, entry: JournalEntry) -> JournalEntry:
         """Applies a targeted mutation vector to a deep copy of the entry based on active weights."""
         import copy
+
         entry = copy.deepcopy(entry)
         op = self.select_operator()
 
@@ -123,11 +124,19 @@ class AdaptiveMutator:
                 if original_total and original_total != Decimal("0"):
                     scale = boundary_amt / original_total
                     for line in entry.lines:
-                        line.amount = max(Decimal("0.01"), (line.amount * scale).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+                        line.amount = max(
+                            Decimal("0.01"), (line.amount * scale).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                        )
                         if line.amount_local is not None:
-                            line.amount_local = max(Decimal("0.01"), (line.amount_local * scale).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+                            line.amount_local = max(
+                                Decimal("0.01"),
+                                (line.amount_local * scale).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
+                            )
                         if line.amount_group is not None:
-                            line.amount_group = max(Decimal("0.01"), (line.amount_group * scale).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+                            line.amount_group = max(
+                                Decimal("0.01"),
+                                (line.amount_group * scale).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP),
+                            )
                     delta = entry.total_debits - entry.total_credits
                     if delta != Decimal("0.00"):
                         credit_lines = [l for l in entry.lines if l.debit_credit == DebitCredit.CREDIT]
@@ -201,8 +210,8 @@ class FuzzingCampaign:
     def __init__(
         self,
         target: ERPExecutionTarget,
-        coa: Optional[ChartOfAccounts] = None,
-        seed: Optional[int] = 42,
+        coa: ChartOfAccounts | None = None,
+        seed: int | None = 42,
     ):
         self.target = target
         self.coa = coa or ChartOfAccounts.create_default()
@@ -251,14 +260,16 @@ class FuzzingCampaign:
 
             it_bypasses = sum(1 for r in results if r.status == TargetStatus.BYPASS_DETECTED)
             it_crashes = sum(1 for r in results if r.status == TargetStatus.CRASH_500)
-            iteration_reports.append({
-                "iteration": it,
-                "entries_tested": len(results),
-                "bypasses": it_bypasses,
-                "crashes": it_crashes,
-                "coverage_percent": self.coverage_oracle.coverage_percent,
-                "top_operator_weights": {k: round(v, 2) for k, v in list(self.mutator.weights.items())[:5]},
-            })
+            iteration_reports.append(
+                {
+                    "iteration": it,
+                    "entries_tested": len(results),
+                    "bypasses": it_bypasses,
+                    "crashes": it_crashes,
+                    "coverage_percent": self.coverage_oracle.coverage_percent,
+                    "top_operator_weights": {k: round(v, 2) for k, v in list(self.mutator.weights.items())[:5]},
+                }
+            )
 
         return FuzzingCampaignReport(
             campaign_id=campaign_id,

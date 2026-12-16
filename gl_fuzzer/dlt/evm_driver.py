@@ -2,34 +2,34 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
-from enum import Enum
-from typing import Any, Callable, Dict, List, Optional, Tuple
-from pydantic import BaseModel, Field
-
 
 class EVMError(Exception):
     """Base exception for EVM smart contract execution errors."""
+
     pass
 
 
 class ReentrancyExploitError(EVMError):
     """Raised when recursive callback drains contract funds before balance state mutation."""
+
     pass
 
 
 class GasLimitExceededError(EVMError):
     """Raised when computational steps exceed block gas limit."""
+
     pass
 
 
 class IntegerUnderflowError(EVMError):
     """Raised when an unconstrained subtraction wraps around MAX_UINT256."""
+
     pass
 
 
 class StorageCollisionError(EVMError):
     """Raised when delegatecall writes to mismatched proxy storage slot."""
+
     pass
 
 
@@ -50,13 +50,13 @@ class EVMSmartContractSimulator:
         self.symbol = symbol
         self.total_supply = initial_supply
         self.gas_limit = gas_limit
-        self.balances: Dict[str, int] = {
+        self.balances: dict[str, int] = {
             "0xTREASURY_ESCROW": initial_supply,
             "0xCORP_OPERATIONS": 0,
             "0xSETTLEMENT_POOL": 0,
         }
-        self.allowances: Dict[Tuple[str, str], int] = {}
-        self.proxy_slots: Dict[int, str] = {0: "0xIMPLEMENTATION_ADDR", 1: "0xOWNER_ADDR"}
+        self.allowances: dict[tuple[str, str], int] = {}
+        self.proxy_slots: dict[int, str] = {0: "0xIMPLEMENTATION_ADDR", 1: "0xOWNER_ADDR"}
 
     def balance_of(self, account: str) -> int:
         return self.balances.get(account, 0)

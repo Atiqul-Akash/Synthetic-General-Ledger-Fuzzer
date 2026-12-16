@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
 import json
-from pathlib import Path
 import xml.etree.ElementTree as ET
+from decimal import Decimal
+from pathlib import Path
 
 from gl_fuzzer import FuzzerConfig, LedgerFuzzer
 from gl_fuzzer.exporters import D365Exporter, NetSuiteExporter, WorkdayExporter

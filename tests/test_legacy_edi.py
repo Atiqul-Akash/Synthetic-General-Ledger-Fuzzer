@@ -1,16 +1,15 @@
 """Automated unit test suite for Legacy Supply Chain ANSI X12 and UN/EDIFACT Protocols."""
 
 from decimal import Decimal
-import pytest
 
-from gl_fuzzer.legacy_protocols.models import (
-    LegacyProtocolType,
-    ProtocolFuzzAnomaly,
-)
 from gl_fuzzer.legacy_protocols.edi_engine import (
     EDIEngine,
     EDIMutator,
     EDISerializer,
+)
+from gl_fuzzer.legacy_protocols.models import (
+    LegacyProtocolType,
+    ProtocolFuzzAnomaly,
 )
 
 

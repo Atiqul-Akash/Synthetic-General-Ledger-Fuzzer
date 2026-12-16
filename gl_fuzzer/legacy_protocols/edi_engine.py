@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
 import random
-from typing import Any, Dict, List, Optional
+from decimal import Decimal
+from typing import Any
 
 from gl_fuzzer.legacy_protocols.models import (
     LegacyProtocolType,
@@ -24,7 +24,7 @@ class EDISerializer:
         customer_id: str,
         total_amount: Decimal,
         currency: str = "USD",
-        line_items: Optional[List[Dict[str, Any]]] = None,
+        line_items: list[dict[str, Any]] | None = None,
         control_number: str = "000000001",
     ) -> str:
         """Serializes an invoice to ANSI X12 810 format."""
@@ -35,15 +35,21 @@ class EDISerializer:
         lines = [
             f"ISA*00*          *00*          *ZZ*{vendor_id.ljust(15)[:15]}*ZZ*{customer_id.ljust(15)[:15]}*{date_str}*1200*U*00401*{control_number}*0*P*:~",
             f"GS*IN*{vendor_id[:10]}*{customer_id[:10]}*{date_full}*1200*1*X*004010~",
-            f"ST*810*0001~",
+            "ST*810*0001~",
             f"BIG*{date_full}*{invoice_number}***DI~",
             f"N1*RE*{vendor_id[:35]}~",
             f"N1*ST*{customer_id[:35]}~",
-            f"ITD*01*3*2**30~",
+            "ITD*01*3*2**30~",
         ]
 
         items = line_items or [
-            {"line": 1, "qty": 10, "unit_price": total_amount / Decimal("10") if total_amount else Decimal("100.00"), "uom": "EA", "desc": "RAW MATERIAL COMPONENTS"}
+            {
+                "line": 1,
+                "qty": 10,
+                "unit_price": total_amount / Decimal("10") if total_amount else Decimal("100.00"),
+                "uom": "EA",
+                "desc": "RAW MATERIAL COMPONENTS",
+            }
         ]
 
         for item in items:
@@ -59,7 +65,7 @@ class EDISerializer:
         # Total segments between ST and SE inclusive
         seg_count = len(lines) - 2 + 1  # current lines minus ISA/GS + SE itself
         lines.append(f"SE*{seg_count}*0001~")
-        lines.append(f"GE*1*1~")
+        lines.append("GE*1*1~")
         lines.append(f"IEA*1*{control_number}~")
 
         return "\n".join(lines)
@@ -71,7 +77,7 @@ class EDISerializer:
         vendor_id: str,
         buyer_id: str,
         total_amount: Decimal,
-        line_items: Optional[List[Dict[str, Any]]] = None,
+        line_items: list[dict[str, Any]] | None = None,
         control_number: str = "000000002",
     ) -> str:
         """Serializes a purchase order to ANSI X12 850 format."""
@@ -81,7 +87,7 @@ class EDISerializer:
         lines = [
             f"ISA*00*          *00*          *ZZ*{buyer_id.ljust(15)[:15]}*ZZ*{vendor_id.ljust(15)[:15]}*{date_str}*0930*U*00401*{control_number}*0*P*:~",
             f"GS*PO*{buyer_id[:10]}*{vendor_id[:10]}*{date_full}*0930*1*X*004010~",
-            f"ST*850*0001~",
+            "ST*850*0001~",
             f"BEG*00*NE*{po_number}**{date_full}~",
             f"N1*BY*{buyer_id[:35]}~",
             f"N1*SE*{vendor_id[:35]}~",
@@ -102,7 +108,7 @@ class EDISerializer:
         lines.append(f"CTT*{len(items)}~")
         seg_count = len(lines) - 2 + 1
         lines.append(f"SE*{seg_count}*0001~")
-        lines.append(f"GE*1*1~")
+        lines.append("GE*1*1~")
         lines.append(f"IEA*1*{control_number}~")
 
         return "\n".join(lines)
@@ -123,21 +129,21 @@ class EDISerializer:
         lines = [
             f"ISA*00*          *00*          *ZZ*{vendor_id.ljust(15)[:15]}*ZZ*{receiver_id.ljust(15)[:15]}*{date_str}*1400*U*00401*{control_number}*0*P*:~",
             f"GS*SH*{vendor_id[:10]}*{receiver_id[:10]}*{date_full}*1400*1*X*004010~",
-            f"ST*856*0001~",
+            "ST*856*0001~",
             f"BSN*00*{shipment_id}*{date_full}*1400~",
-            f"HL*1**S~",
+            "HL*1**S~",
             f"N1*SF*{vendor_id[:35]}~",
             f"N1*ST*{receiver_id[:35]}~",
-            f"HL*2*1*O~",
+            "HL*2*1*O~",
             f"PRF*{po_number}~",
-            f"HL*3*2*I~",
-            f"LIN*1*VP*PART-7890~",
-            f"SN1*1*100*EA~",
-            f"CTT*3~",
+            "HL*3*2*I~",
+            "LIN*1*VP*PART-7890~",
+            "SN1*1*100*EA~",
+            "CTT*3~",
         ]
         seg_count = len(lines) - 2 + 1
         lines.append(f"SE*{seg_count}*0001~")
-        lines.append(f"GE*1*1~")
+        lines.append("GE*1*1~")
         lines.append(f"IEA*1*{control_number}~")
 
         return "\n".join(lines)
@@ -150,7 +156,7 @@ class EDISerializer:
         buyer_id: str,
         total_amount: Decimal,
         currency: str = "EUR",
-        line_items: Optional[List[Dict[str, Any]]] = None,
+        line_items: list[dict[str, Any]] | None = None,
     ) -> str:
         """Serializes a commercial invoice to UN/EDIFACT D.96A INVOIC format."""
         date_full = invoice_date.replace("-", "")[:8] or "20260414"
@@ -167,7 +173,12 @@ class EDISerializer:
         ]
 
         items = line_items or [
-            {"line": 1, "qty": 10, "unit_price": total_amount / Decimal("10") if total_amount else Decimal("100.00"), "desc": "RAW MATERIALS"}
+            {
+                "line": 1,
+                "qty": 10,
+                "unit_price": total_amount / Decimal("10") if total_amount else Decimal("100.00"),
+                "desc": "RAW MATERIALS",
+            }
         ]
 
         for item in items:
@@ -178,7 +189,7 @@ class EDISerializer:
             segments.append(f"QTY+47:{qty}'")
             segments.append(f"PRI+AAA:{price}'")
 
-        segments.append(f"UNS+S'")
+        segments.append("UNS+S'")
         segments.append(f"MOA+77:{amount_str}:{currency}:4'")
         segments.append(f"CNT+2:{len(items)}'")
 
@@ -227,7 +238,7 @@ class EDIMutator:
     def apply_mutations(
         cls,
         raw_edi: str,
-        anomalies: List[ProtocolFuzzAnomaly],
+        anomalies: list[ProtocolFuzzAnomaly],
     ) -> str:
         mutated = raw_edi
         for anomaly in anomalies:
@@ -242,7 +253,8 @@ class EDIMutator:
             elif anomaly == ProtocolFuzzAnomaly.ENVELOPE_TRUNCATION:
                 # Strip closing control trailers (IEA, UNZ, GE, UNT)
                 lines = [
-                    l for l in mutated.splitlines()
+                    l
+                    for l in mutated.splitlines()
                     if not (l.startswith("IEA") or l.startswith("UNZ") or l.startswith("GE*") or l.startswith("UNT"))
                 ]
                 mutated = "\n".join(lines)
@@ -294,8 +306,8 @@ class EDIEngine:
         sender_id: str,
         receiver_id: str,
         amount: Decimal,
-        anomalies: Optional[List[ProtocolFuzzAnomaly]] = None,
-        line_items: Optional[List[Dict[str, Any]]] = None,
+        anomalies: list[ProtocolFuzzAnomaly] | None = None,
+        line_items: list[dict[str, Any]] | None = None,
     ) -> LegacySerializationResult:
         if protocol == LegacyProtocolType.ANSI_X12_810:
             raw = EDISerializer.serialize_x12_810_invoice(

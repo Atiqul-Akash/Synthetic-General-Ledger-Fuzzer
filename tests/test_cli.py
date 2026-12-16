@@ -1,7 +1,9 @@
 """Integration tests for gl_fuzzer CLI commands."""
 
 from pathlib import Path
+
 from typer.testing import CliRunner
+
 from gl_fuzzer.cli import app
 
 runner = CliRunner()
@@ -15,11 +17,16 @@ def test_cli_generate_and_verify(tmp_path: Path):
         app,
         [
             "generate",
-            "--count", "100",
-            "--anomaly-rate", "0.05",
-            "--seed", "123",
-            "--out-dir", str(out_dir),
-            "--export-formats", "parquet,csv,sap",
+            "--count",
+            "100",
+            "--anomaly-rate",
+            "0.05",
+            "--seed",
+            "123",
+            "--out-dir",
+            str(out_dir),
+            "--export-formats",
+            "parquet,csv,sap",
         ],
     )
     assert gen_result.exit_code == 0
@@ -35,8 +42,10 @@ def test_cli_generate_and_verify(tmp_path: Path):
         app,
         [
             "verify",
-            "--dataset", str(parquet_file),
-            "--manifest", str(manifest_file),
+            "--dataset",
+            str(parquet_file),
+            "--manifest",
+            str(manifest_file),
         ],
     )
     assert verify_result.exit_code == 0
@@ -47,8 +56,10 @@ def test_cli_generate_and_verify(tmp_path: Path):
         app,
         [
             "audit-report",
-            "--dataset", str(parquet_file),
-            "--manifest", str(manifest_file),
+            "--dataset",
+            str(parquet_file),
+            "--manifest",
+            str(manifest_file),
         ],
     )
     assert audit_result.exit_code == 0
@@ -67,12 +78,15 @@ def test_cli_generate_acdoca_streaming_multi_currency(tmp_path: Path):
         app,
         [
             "generate",
-            "--count", "150",
-            "--stream-chunks", "50",
+            "--count",
+            "150",
+            "--stream-chunks",
+            "50",
             "--acdoca",
             "--multi-currency",
             "--seasonality",
-            "--out-dir", str(out_dir),
+            "--out-dir",
+            str(out_dir),
         ],
     )
     assert result.exit_code == 0
@@ -88,9 +102,12 @@ def test_cli_agent_dialogue_json_and_eml(tmp_path: Path):
         app,
         [
             "agent-dialogue",
-            "--persona", "EXECUTIVE_CFO",
-            "--format", "eml",
-            "--out-file", str(eml_file),
+            "--persona",
+            "EXECUTIVE_CFO",
+            "--format",
+            "eml",
+            "--out-file",
+            str(eml_file),
         ],
     )
     assert res_eml.exit_code == 0
@@ -101,8 +118,10 @@ def test_cli_agent_dialogue_json_and_eml(tmp_path: Path):
         app,
         [
             "agent-dialogue",
-            "--persona", "COLLUSIVE_VENDOR",
-            "--format", "json",
+            "--persona",
+            "COLLUSIVE_VENDOR",
+            "--format",
+            "json",
         ],
     )
     assert res_json.exit_code == 0
@@ -115,9 +134,12 @@ def test_cli_legacy_export_and_fuzz(tmp_path: Path):
         app,
         [
             "legacy-export",
-            "--protocol", "X12_810",
-            "--count", "3",
-            "--out-file", str(edi_file),
+            "--protocol",
+            "X12_810",
+            "--count",
+            "3",
+            "--out-file",
+            str(edi_file),
         ],
     )
     assert res_export.exit_code == 0
@@ -129,9 +151,12 @@ def test_cli_legacy_export_and_fuzz(tmp_path: Path):
         app,
         [
             "legacy-fuzz",
-            "--protocol", "NACHA_ACH",
-            "--anomalies", "HASH_TOTAL_DESYNC,FIXED_WIDTH_OVERFLOW",
-            "--out-file", str(fuzz_file),
+            "--protocol",
+            "NACHA_ACH",
+            "--anomalies",
+            "HASH_TOTAL_DESYNC,FIXED_WIDTH_OVERFLOW",
+            "--out-file",
+            str(fuzz_file),
         ],
     )
     assert res_fuzz.exit_code == 0

@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from decimal import Decimal, ROUND_HALF_UP
-from typing import Dict, Optional, Tuple
 import uuid
+from decimal import ROUND_HALF_UP, Decimal
 
 from gl_fuzzer.models.journal import DebitCredit, LineItem
 from gl_fuzzer.tax.models import (
@@ -18,7 +17,7 @@ class EUVATEngine:
     """European Union and UK VAT localization engine."""
 
     # Standard and reduced VAT rates by country
-    VAT_RATES: Dict[str, Dict[str, Decimal]] = {
+    VAT_RATES: dict[str, dict[str, Decimal]] = {
         "DE": {"standard": Decimal("0.19"), "reduced": Decimal("0.07"), "zero": Decimal("0.00")},
         "FR": {"standard": Decimal("0.20"), "reduced": Decimal("0.055"), "zero": Decimal("0.00")},
         "IT": {"standard": Decimal("0.22"), "reduced": Decimal("0.10"), "zero": Decimal("0.00")},
@@ -31,7 +30,7 @@ class EUVATEngine:
     def __init__(self, home_country: str = "DE"):
         self.home_country = home_country.upper()
 
-    def get_standard_rate(self, country: Optional[str] = None) -> Decimal:
+    def get_standard_rate(self, country: str | None = None) -> Decimal:
         c = (country or self.home_country).upper()
         rates = self.VAT_RATES.get(c, self.VAT_RATES["DE"])
         return rates["standard"]
@@ -39,7 +38,7 @@ class EUVATEngine:
     def calculate_domestic_vat(
         self,
         base_amount: Decimal,
-        country: Optional[str] = None,
+        country: str | None = None,
         rate_type: str = "standard",
         is_purchase: bool = False,
     ) -> TaxCalculationResult:
@@ -126,7 +125,7 @@ class EUVATEngine:
         seller_country: str = "FR",
     ) -> TaxCalculationResult:
         """Calculates B2B cross-border reverse charge under EU VAT Directive Article 194.
-        
+
         Self-assesses both Input VAT and Output VAT simultaneously:
         Dr Input VAT Recoverable (13000) / Cr Output VAT Payable (22100).
         Net cash impact is exactly 0.00 while maintaining strict double-entry balance.

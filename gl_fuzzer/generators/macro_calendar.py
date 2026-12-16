@@ -9,23 +9,23 @@ Simulates enterprise accounting seasonality:
 from __future__ import annotations
 
 from datetime import date, timedelta
-from typing import Dict, List, Optional
+
 import numpy as np
 
 
 class MacroCalendarModulator:
     """Modulates transaction volume probabilities based on macro-economic cycles and financial closing periods."""
 
-    def __init__(self, year: int = 2026, rng: Optional[np.random.Generator] = None):
+    def __init__(self, year: int = 2026, rng: np.random.Generator | None = None):
         self.year = year
         self.rng = rng if rng is not None else np.random.default_rng(42)
         self.start_date = date(year, 1, 1)
         self.end_date = date(year, 12, 31)
         self.total_days = (self.end_date - self.start_date).days + 1
 
-        self.all_dates: List[date] = [self.start_date + timedelta(days=i) for i in range(self.total_days)]
-        self.business_dates: List[date] = [d for d in self.all_dates if d.weekday() < 5]
-        self.weekend_dates: List[date] = [d for d in self.all_dates if d.weekday() >= 5]
+        self.all_dates: list[date] = [self.start_date + timedelta(days=i) for i in range(self.total_days)]
+        self.business_dates: list[date] = [d for d in self.all_dates if d.weekday() < 5]
+        self.weekend_dates: list[date] = [d for d in self.all_dates if d.weekday() >= 5]
 
         # Calculate seasonal weights
         self.daily_weights = np.array([self._compute_date_weight(d) for d in self.all_dates], dtype=np.float64)
@@ -48,9 +48,9 @@ class MacroCalendarModulator:
         weekday = d.weekday()
         if weekday in (1, 2, 3):  # Tue, Wed, Thu (Peak corporate posting days)
             weight *= 1.25
-        elif weekday in (0, 4):   # Mon, Fri
+        elif weekday in (0, 4):  # Mon, Fri
             weight *= 0.95
-        else:                     # Weekends (Automated system batches only)
+        else:  # Weekends (Automated system batches only)
             weight *= 0.15
 
         # 2. Quarter-End Hockey-Stick Surges

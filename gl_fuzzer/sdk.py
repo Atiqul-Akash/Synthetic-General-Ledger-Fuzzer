@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, Optional
+from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
     from gl_fuzzer.models.journal import Batch
@@ -21,12 +21,12 @@ class FuzzerConfig:
     count: int = 1000
     anomaly_rate: float = 0.05
     seed: int = 42
-    tax_jurisdiction: Optional[str] = None
+    tax_jurisdiction: str | None = None
     multi_currency: bool = False
     base_currency: str = "USD"
     reporting_currency: str = "USD"
     macro_seasonality: bool = False
-    coa_path: Optional[str] = None
+    coa_path: str | None = None
     company_codes: list[str] = field(default_factory=lambda: ["1000", "2000", "3000"])
 
 
@@ -35,7 +35,7 @@ class GenerationResult:
     """Result container returned by LedgerFuzzer.generate()."""
 
     batch: Batch
-    manifest: Optional[GroundTruthManifest] = None
+    manifest: GroundTruthManifest | None = None
 
     def verify_invariants(self) -> InvariantReport:
         """Verify double-entry, period, and COA invariants across the generated batch."""
@@ -77,17 +77,16 @@ class GenerationResult:
 class LedgerFuzzer:
     """High-level public SDK entry point for synthetic GL generation."""
 
-    def __init__(self, config: Optional[FuzzerConfig] = None) -> None:
+    def __init__(self, config: FuzzerConfig | None = None) -> None:
         self.config = config or FuzzerConfig()
 
     def generate(self) -> GenerationResult:
         """Generate a calibrated synthetic general ledger batch."""
-        from gl_fuzzer.generators.base_engine import BaseSynthesisEngine
         from gl_fuzzer.anomalies.pipeline import AnomalyPipeline
+        from gl_fuzzer.generators.base_engine import BaseSynthesisEngine
         from gl_fuzzer.models.coa import ChartOfAccounts
-        from gl_fuzzer.tax import TaxJurisdiction, TaxLocalizationEngine
-
         from gl_fuzzer.models.coa_loader import load_coa_from_file
+        from gl_fuzzer.tax import TaxJurisdiction, TaxLocalizationEngine
 
         coa = load_coa_from_file(self.config.coa_path) if self.config.coa_path else ChartOfAccounts.create_default()
         engine = BaseSynthesisEngine(
@@ -103,7 +102,7 @@ class LedgerFuzzer:
             for entry in batch.entries:
                 tax_engine.apply_tax_to_entry(entry, jurisdiction=jurisdiction)
 
-        manifest: Optional[GroundTruthManifest] = None
+        manifest: GroundTruthManifest | None = None
         if self.config.anomaly_rate > 0:
             pipeline = AnomalyPipeline(coa=coa, seed=self.config.seed)
             from gl_fuzzer.models.manifest import GroundTruthManifest
@@ -113,8 +112,8 @@ class LedgerFuzzer:
                 dataset_id=batch.batch_id,
                 generated_at=batch.created_at,
                 total_entries=len(batch.entries),
-                anomalous_entries=sum(1 for e in batch.entries if e.is_anomaly),
-                records=records if isinstance(records, list) else [],
+                anomalous_entries_count=sum(1 for e in batch.entries if e.is_anomaly),
+                anomalies=records if isinstance(records, list) else [],
             )
 
         return GenerationResult(batch=batch, manifest=manifest)

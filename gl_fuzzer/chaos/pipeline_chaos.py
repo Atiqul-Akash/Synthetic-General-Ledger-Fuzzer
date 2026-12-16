@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from enum import Enum
-from typing import Optional
 
 import numpy as np
 
@@ -39,7 +37,7 @@ class PipelineChaosInjector:
     def inject(
         self,
         batch: Batch,
-        manifest: Optional[GroundTruthManifest] = None,
+        manifest: GroundTruthManifest | None = None,
     ) -> tuple[Batch, GroundTruthManifest, list[ChaosFault]]:
         """Apply chaos profile faults to `batch` and return `(batch, manifest, faults)`."""
         if manifest is None:
@@ -119,19 +117,37 @@ class PipelineChaosInjector:
         # 0.1 + 0.2 - 0.3 != 0 in IEEE 754 float64, exact 0.00 in Decimal
         lines = [
             LineItem(
-                line_id=f"{eid}-001", entry_id=eid, line_number=1,
-                account_code="50000", account_name="COGS",
-                debit_credit=DebitCredit.DEBIT, amount=Decimal("0.10"), currency="USD", posting_key="40",
+                line_id=f"{eid}-001",
+                entry_id=eid,
+                line_number=1,
+                account_code="50000",
+                account_name="COGS",
+                debit_credit=DebitCredit.DEBIT,
+                amount=Decimal("0.10"),
+                currency="USD",
+                posting_key="40",
             ),
             LineItem(
-                line_id=f"{eid}-002", entry_id=eid, line_number=2,
-                account_code="50000", account_name="COGS",
-                debit_credit=DebitCredit.DEBIT, amount=Decimal("0.20"), currency="USD", posting_key="40",
+                line_id=f"{eid}-002",
+                entry_id=eid,
+                line_number=2,
+                account_code="50000",
+                account_name="COGS",
+                debit_credit=DebitCredit.DEBIT,
+                amount=Decimal("0.20"),
+                currency="USD",
+                posting_key="40",
             ),
             LineItem(
-                line_id=f"{eid}-003", entry_id=eid, line_number=3,
-                account_code="20000", account_name="Accounts Payable",
-                debit_credit=DebitCredit.CREDIT, amount=Decimal("0.30"), currency="USD", posting_key="31",
+                line_id=f"{eid}-003",
+                entry_id=eid,
+                line_number=3,
+                account_code="20000",
+                account_name="Accounts Payable",
+                debit_credit=DebitCredit.CREDIT,
+                amount=Decimal("0.30"),
+                currency="USD",
+                posting_key="31",
             ),
         ]
         trap = JournalEntry(

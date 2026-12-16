@@ -10,12 +10,10 @@ from __future__ import annotations
 
 from datetime import datetime, time, timedelta
 from decimal import Decimal
-from typing import List
-import uuid
 
+from gl_fuzzer.anomalies.base_mutator import BaseAnomalyMutator, MutationContext
 from gl_fuzzer.models.journal import Batch, DebitCredit, DocumentType, JournalEntry, LineItem
 from gl_fuzzer.models.manifest import AnomalyRecord, AnomalyType, SOXControlRef
-from gl_fuzzer.anomalies.base_mutator import BaseAnomalyMutator, MutationContext
 
 
 class CircularRoundTrippingMutator(BaseAnomalyMutator):
@@ -23,7 +21,9 @@ class CircularRoundTrippingMutator(BaseAnomalyMutator):
 
     anomaly_type = AnomalyType.CIRCULAR_INTERCOMPANY_ROUND_TRIP
     sox_control = SOXControlRef.INTERCOMPANY_ROUND_TRIP
-    audit_script = "AUDIT-SCRIPT-IC-003: Directed graph cycle detection on intercompany trading partner flows within close period"
+    audit_script = (
+        "AUDIT-SCRIPT-IC-003: Directed graph cycle detection on intercompany trading partner flows within close period"
+    )
     risk_level = "CRITICAL"
 
     def __init__(self, entities: list[str] | None = None):
@@ -34,8 +34,8 @@ class CircularRoundTrippingMutator(BaseAnomalyMutator):
         batch: Batch,
         context: MutationContext,
         injection_rate: float = 0.05,
-    ) -> List[AnomalyRecord]:
-        records: List[AnomalyRecord] = []
+    ) -> list[AnomalyRecord]:
+        records: list[AnomalyRecord] = []
         if len(self.entities) < 3 or injection_rate <= 0.0:
             return records
 
@@ -46,7 +46,7 @@ class CircularRoundTrippingMutator(BaseAnomalyMutator):
             return records
 
         for _ in range(num_cycles):
-            anomaly_id = f"ANOM_ROUNDTRIP_{f"{int(context.rng.integers(0, 0xFFFFFFFF)):08X}"}"
+            anomaly_id = f"ANOM_ROUNDTRIP_{f'{int(context.rng.integers(0, 0xFFFFFFFF)):08X}'}"
             amount_raw = float(context.rng.uniform(100000.0, 2500000.0))
             amount = Decimal(f"{amount_raw:.2f}")
 
@@ -54,9 +54,9 @@ class CircularRoundTrippingMutator(BaseAnomalyMutator):
             close_date = context.calendar.random_month_end_date()
             base_dt = datetime.combine(close_date, time(8, 30, 0))
 
-            cycle_entries: List[JournalEntry] = []
-            cycle_entry_ids: List[str] = []
-            cycle_line_ids: List[str] = []
+            cycle_entries: list[JournalEntry] = []
+            cycle_entry_ids: list[str] = []
+            cycle_line_ids: list[str] = []
 
             # Define directed cycle across all N >= 3 configured entities back to origin
             entity_cycle = list(self.entities) + [self.entities[0]]
@@ -71,7 +71,7 @@ class CircularRoundTrippingMutator(BaseAnomalyMutator):
                 p_time_str = hop_dt.time().strftime("%H:%M:%S")
 
                 # Sender entity records: DR Intercompany Due From (12000), CR Cash (10100)
-                sender_entry_id = f"DOC_IC_SEND_{f"{int(context.rng.integers(0, 0xFFFFFFFF)):08X}"}"
+                sender_entry_id = f"DOC_IC_SEND_{f'{int(context.rng.integers(0, 0xFFFFFFFF)):08X}'}"
                 s_l1 = f"{sender_entry_id}-001"
                 s_l2 = f"{sender_entry_id}-002"
                 cycle_entry_ids.append(sender_entry_id)
@@ -124,7 +124,7 @@ class CircularRoundTrippingMutator(BaseAnomalyMutator):
                 )
 
                 # Receiver entity records: DR Cash (10100), CR Intercompany Due To (23000)
-                recv_entry_id = f"DOC_IC_RECV_{f"{int(context.rng.integers(0, 0xFFFFFFFF)):08X}"}"
+                recv_entry_id = f"DOC_IC_RECV_{f'{int(context.rng.integers(0, 0xFFFFFFFF)):08X}'}"
                 r_l1 = f"{recv_entry_id}-001"
                 r_l2 = f"{recv_entry_id}-002"
                 cycle_entry_ids.append(recv_entry_id)

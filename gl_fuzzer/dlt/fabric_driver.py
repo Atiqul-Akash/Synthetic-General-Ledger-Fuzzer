@@ -2,28 +2,32 @@
 
 from __future__ import annotations
 
-from decimal import Decimal, ROUND_HALF_UP
-from typing import Any, Dict, List, Optional, Tuple
+from decimal import ROUND_HALF_UP, Decimal
+
 from pydantic import BaseModel, Field
 
 
 class FabricConsensusError(Exception):
     """Base exception for Fabric consensus and execution failures."""
+
     pass
 
 
 class RWSetVersionConflict(FabricConsensusError):
     """MVCC conflict when read key version differs from world state at commit time."""
+
     pass
 
 
 class EndorsementPolicyMismatch(FabricConsensusError):
     """Transaction submitted without satisfying required endorsement policy (e.g. 2-of-2)."""
+
     pass
 
 
 class OutdatedStateCommitment(FabricConsensusError):
     """Replay or stale block commitment failure."""
+
     pass
 
 
@@ -33,15 +37,15 @@ class VersionedValue(BaseModel):
     tx_num: int
 
     @property
-    def version_tuple(self) -> Tuple[int, int]:
+    def version_tuple(self) -> tuple[int, int]:
         return (self.block_num, self.tx_num)
 
 
 class ReadWriteSet(BaseModel):
     tx_id: str
-    read_set: Dict[str, Tuple[int, int]] = Field(default_factory=dict)
-    write_set: Dict[str, Decimal] = Field(default_factory=dict)
-    endorsers: List[str] = Field(default_factory=list)
+    read_set: dict[str, tuple[int, int]] = Field(default_factory=dict)
+    write_set: dict[str, Decimal] = Field(default_factory=dict)
+    endorsers: list[str] = Field(default_factory=list)
     timestamp: str = ""
 
 
@@ -50,10 +54,10 @@ class FabricLedgerSimulator:
 
     def __init__(self, channel_id: str = "financial-channel"):
         self.channel_id = channel_id
-        self.world_state: Dict[str, VersionedValue] = {}
+        self.world_state: dict[str, VersionedValue] = {}
         self.current_block: int = 1
         self.current_tx_seq: int = 1
-        self.required_endorsers: List[str] = ["Org1MSP.peer0", "Org2MSP.peer0"]
+        self.required_endorsers: list[str] = ["Org1MSP.peer0", "Org2MSP.peer0"]
 
         # Initialize default account balances in world state
         self._init_world_state()
@@ -69,7 +73,7 @@ class FabricLedgerSimulator:
         for k, v in init_accounts.items():
             self.world_state[k] = VersionedValue(value=v, block_num=0, tx_num=0)
 
-    def get_state(self, key: str) -> Tuple[Decimal, Tuple[int, int]]:
+    def get_state(self, key: str) -> tuple[Decimal, tuple[int, int]]:
         """Reads key value and version from world state."""
         vv = self.world_state.get(key)
         if vv is None:
@@ -82,7 +86,7 @@ class FabricLedgerSimulator:
         dr_account: str,
         cr_account: str,
         amount: Decimal,
-        endorsers: Optional[List[str]] = None,
+        endorsers: list[str] | None = None,
     ) -> ReadWriteSet:
         """Simulates chaincode execution on peers and creates a ReadWriteSet."""
         dr_key = f"acc_{dr_account}"
@@ -106,9 +110,7 @@ class FabricLedgerSimulator:
         if enforce_endorsement:
             for req in self.required_endorsers:
                 if req not in rwset.endorsers:
-                    raise EndorsementPolicyMismatch(
-                        f"Endorsement policy breached: missing {req} in {rwset.endorsers}"
-                    )
+                    raise EndorsementPolicyMismatch(f"Endorsement policy breached: missing {req} in {rwset.endorsers}")
 
         # 2. MVCC Validation Phase: Check if read keys have changed since simulation
         for key, read_ver in rwset.read_set.items():
@@ -138,7 +140,7 @@ class FabricLedgerSimulator:
         target_account: str,
         amount1: Decimal,
         amount2: Decimal,
-    ) -> Tuple[ReadWriteSet, ReadWriteSet]:
+    ) -> tuple[ReadWriteSet, ReadWriteSet]:
         """Synthesizes two concurrent transactions reading the same key at the same version."""
         acc_key = f"acc_{target_account}"
         _, ver = self.get_state(acc_key)

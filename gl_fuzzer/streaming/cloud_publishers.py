@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from collections import deque
 import threading
 import time
-from typing import Any, Dict, List, Optional
+from collections import deque
 
 from gl_fuzzer.models.journal import Batch, JournalEntry
 from gl_fuzzer.models.manifest import AnomalyRecord
@@ -14,7 +13,7 @@ from gl_fuzzer.streaming.base import (
     StreamBatchResult,
     StreamPublishResult,
 )
-from gl_fuzzer.streaming.serializers import CloudEventsSerializer, JSONSerializer
+from gl_fuzzer.streaming.serializers import CloudEventsSerializer
 
 
 class EmbeddedCloudQueue:
@@ -29,13 +28,15 @@ class EmbeddedCloudQueue:
         with self._lock:
             self._sequence_counter += 1
             seq = self._sequence_counter
-            self._queue.append({
-                "stream": stream_name,
-                "partition_key": partition_key,
-                "data": data,
-                "sequence_number": seq,
-                "timestamp_ms": int(time.time() * 1000),
-            })
+            self._queue.append(
+                {
+                    "stream": stream_name,
+                    "partition_key": partition_key,
+                    "data": data,
+                    "sequence_number": seq,
+                    "timestamp_ms": int(time.time() * 1000),
+                }
+            )
             return seq
 
     def size(self) -> int:
@@ -55,7 +56,7 @@ class KinesisGLPublisher(GLStreamPublisher):
         self.kinesis_client = None
 
         try:
-            import boto3  # type: ignore
+            import boto3  # type: ignore  # noqa: F401
             # In live environment with credentials, client would be created
         except ImportError:
             self.use_live = False
@@ -67,7 +68,7 @@ class KinesisGLPublisher(GLStreamPublisher):
     def disconnect(self) -> None:
         self.is_connected = False
 
-    def publish_entry(self, entry: JournalEntry, topic: Optional[str] = None) -> StreamPublishResult:
+    def publish_entry(self, entry: JournalEntry, topic: str | None = None) -> StreamPublishResult:
         start = time.perf_counter()
         stream = topic or self.stream_name
         payload = CloudEventsSerializer.serialize_entry(entry)
@@ -88,12 +89,12 @@ class KinesisGLPublisher(GLStreamPublisher):
     def publish_batch(
         self,
         batch: Batch,
-        topic: Optional[str] = None,
-        rate_limit_eps: Optional[int] = None,
+        topic: str | None = None,
+        rate_limit_eps: int | None = None,
     ) -> StreamBatchResult:
         start = time.perf_counter()
         stream = topic or self.stream_name
-        results: List[StreamPublishResult] = []
+        results: list[StreamPublishResult] = []
         delay = (1.0 / rate_limit_eps) if (rate_limit_eps and rate_limit_eps > 0) else 0.0
 
         for entry in batch.entries:
@@ -115,7 +116,7 @@ class KinesisGLPublisher(GLStreamPublisher):
             results=results,
         )
 
-    def publish_anomaly(self, anomaly: AnomalyRecord, topic: Optional[str] = None) -> StreamPublishResult:
+    def publish_anomaly(self, anomaly: AnomalyRecord, topic: str | None = None) -> StreamPublishResult:
         start = time.perf_counter()
         stream = topic or "gl-anomalies-stream"
         payload = CloudEventsSerializer.serialize_anomaly(anomaly)
@@ -153,7 +154,7 @@ class EventHubGLPublisher(GLStreamPublisher):
     def disconnect(self) -> None:
         self.is_connected = False
 
-    def publish_entry(self, entry: JournalEntry, topic: Optional[str] = None) -> StreamPublishResult:
+    def publish_entry(self, entry: JournalEntry, topic: str | None = None) -> StreamPublishResult:
         start = time.perf_counter()
         hub = topic or self.eventhub_name
         payload = CloudEventsSerializer.serialize_entry(entry)
@@ -172,12 +173,12 @@ class EventHubGLPublisher(GLStreamPublisher):
     def publish_batch(
         self,
         batch: Batch,
-        topic: Optional[str] = None,
-        rate_limit_eps: Optional[int] = None,
+        topic: str | None = None,
+        rate_limit_eps: int | None = None,
     ) -> StreamBatchResult:
         start = time.perf_counter()
         hub = topic or self.eventhub_name
-        results: List[StreamPublishResult] = []
+        results: list[StreamPublishResult] = []
         delay = (1.0 / rate_limit_eps) if (rate_limit_eps and rate_limit_eps > 0) else 0.0
 
         for entry in batch.entries:
@@ -199,7 +200,7 @@ class EventHubGLPublisher(GLStreamPublisher):
             results=results,
         )
 
-    def publish_anomaly(self, anomaly: AnomalyRecord, topic: Optional[str] = None) -> StreamPublishResult:
+    def publish_anomaly(self, anomaly: AnomalyRecord, topic: str | None = None) -> StreamPublishResult:
         start = time.perf_counter()
         hub = topic or "gl-anomalies-hub"
         payload = CloudEventsSerializer.serialize_anomaly(anomaly)

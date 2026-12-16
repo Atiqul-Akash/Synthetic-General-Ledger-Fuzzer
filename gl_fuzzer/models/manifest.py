@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from enum import Enum
-from typing import Any, Dict, List, Optional
+from typing import Any
+
 from pydantic import BaseModel, Field
 
 
@@ -34,31 +35,33 @@ class SOXControlRef(str, Enum):
 
 class AnomalyRecord(BaseModel):
     """Detailed record of an individual injected anomaly for forensic evaluation."""
+
     anomaly_id: str = Field(..., description="Unique anomaly identifier")
     anomaly_type: AnomalyType = Field(..., description="Classification category")
     sox_control: str = Field(..., description="Target SOX / Internal Control identifier")
     audit_script: str = Field(..., description="Standard audit test script to detect this signal")
     risk_level: str = Field(default="HIGH", description="Audit risk rating: MEDIUM, HIGH, CRITICAL")
     description: str = Field(..., description="Human-readable forensic rationale")
-    affected_entry_ids: List[str] = Field(default_factory=list, description="List of affected document BELNRs")
-    affected_line_ids: List[str] = Field(default_factory=list, description="List of affected line item IDs")
-    parameters: Dict[str, Any] = Field(default_factory=dict, description="Generator parameters used to inject anomaly")
+    affected_entry_ids: list[str] = Field(default_factory=list, description="List of affected document BELNRs")
+    affected_line_ids: list[str] = Field(default_factory=list, description="List of affected line item IDs")
+    parameters: dict[str, Any] = Field(default_factory=dict, description="Generator parameters used to inject anomaly")
     forensic_indicator: str = Field(..., description="Expected mathematical/forensic signal for automated detection")
 
 
 class GroundTruthManifest(BaseModel):
     """Ground-truth manifest accompanying the generated General Ledger feed."""
+
     manifest_version: str = "1.0.0"
     dataset_id: str = Field(..., description="Unique identifier of this synthesis run")
     generated_at: str = Field(..., description="Timestamp of manifest generation")
-    seed: Optional[int] = Field(default=None, description="Random seed used for reproducibility")
+    seed: int | None = Field(default=None, description="Random seed used for reproducibility")
     total_batches: int = 0
     total_entries: int = 0
     total_lines: int = 0
     clean_entries_count: int = 0
     anomalous_entries_count: int = 0
     anomaly_rate: float = 0.0
-    anomaly_breakdown: Dict[str, int] = Field(default_factory=dict)
-    anomalies: List[AnomalyRecord] = Field(default_factory=list)
+    anomaly_breakdown: dict[str, int] = Field(default_factory=dict)
+    anomalies: list[AnomalyRecord] = Field(default_factory=list)
     dataset_sha256: str = Field(default="", description="Cryptographic SHA-256 hash of the GL feed")
     manifest_sha256: str = Field(default="", description="Cryptographic SHA-256 hash of this manifest content")

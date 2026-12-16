@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from decimal import Decimal, ROUND_HALF_UP
-from typing import List, Optional
 import uuid
+from decimal import ROUND_HALF_UP, Decimal
 
-from gl_fuzzer.models.journal import DebitCredit, DocumentType, JournalEntry, LineItem
+from gl_fuzzer.models.journal import DebitCredit, JournalEntry, LineItem
+from gl_fuzzer.tax.eu_vat import EUVATEngine
 from gl_fuzzer.tax.models import (
     TaxCalculationResult,
     TaxCode,
@@ -15,7 +15,6 @@ from gl_fuzzer.tax.models import (
     TaxReturnSummary,
 )
 from gl_fuzzer.tax.us_sales_tax import USSalesTaxEngine
-from gl_fuzzer.tax.eu_vat import EUVATEngine
 from gl_fuzzer.tax.withholding import WithholdingTaxEngine
 
 
@@ -33,18 +32,18 @@ class TaxLocalizationEngine:
         self.eu_engine = EUVATEngine(home_country=default_eu_country)
         self.wht_engine = WithholdingTaxEngine()
 
-    def get_available_jurisdictions(self) -> List[TaxJurisdiction]:
+    def get_available_jurisdictions(self) -> list[TaxJurisdiction]:
         """Returns all supported tax jurisdictions."""
         return list(TaxJurisdiction)
 
     def calculate_tax(
         self,
         base_amount: Decimal,
-        jurisdiction: Optional[TaxJurisdiction] = None,
+        jurisdiction: TaxJurisdiction | None = None,
         is_purchase: bool = False,
         is_cross_border: bool = False,
-        state_code: Optional[str] = None,
-        country: Optional[str] = None,
+        state_code: str | None = None,
+        country: str | None = None,
         exemption: TaxExemptionReason = TaxExemptionReason.NONE,
     ) -> TaxCalculationResult:
         """Calculates tax for a specified jurisdiction."""
@@ -64,7 +63,9 @@ class TaxLocalizationEngine:
                 st = "CA"
             if is_cross_border and is_purchase:
                 return self.us_engine.calculate_use_tax_accrual(base_amount, state_code=st)
-            return self.us_engine.calculate_sales_tax(base_amount, state_code=st, exemption=exemption, is_purchase=is_purchase)
+            return self.us_engine.calculate_sales_tax(
+                base_amount, state_code=st, exemption=exemption, is_purchase=is_purchase
+            )
 
         elif jur in (
             TaxJurisdiction.EU_DE,
@@ -97,7 +98,7 @@ class TaxLocalizationEngine:
                 is_recoverable=True,
                 is_reverse_charge=is_cross_border,
             )
-            tax_lines: List[LineItem] = []
+            tax_lines: list[LineItem] = []
             if tax_amt != Decimal("0.00"):
                 uid = uuid.uuid4().hex[:8].upper()
                 if is_cross_border:
@@ -229,10 +230,10 @@ class TaxLocalizationEngine:
     def apply_tax_to_entry(
         self,
         entry: JournalEntry,
-        jurisdiction: Optional[TaxJurisdiction] = None,
+        jurisdiction: TaxJurisdiction | None = None,
         is_purchase: bool = False,
-        state_code: Optional[str] = None,
-        country: Optional[str] = None,
+        state_code: str | None = None,
+        country: str | None = None,
         is_cross_border: bool = False,
     ) -> JournalEntry:
         """Applies tax calculation to a journal entry, attaching legs and updating balances."""
@@ -240,7 +241,7 @@ class TaxLocalizationEngine:
             return entry
 
         # Identify all taxable base lines and reconciliation line (AR/AP)
-        base_lines: List[LineItem] = []
+        base_lines: list[LineItem] = []
         reconciliation_line = None
 
         for line in entry.lines:
@@ -301,14 +302,18 @@ class TaxLocalizationEngine:
 
         if not calc.is_reverse_charge and reconciliation_line is not None:
             # Standard tax: Increase reconciliation leg (AR/AP) by tax_amount
-            new_total = (reconciliation_line.amount + calc.tax_amount).quantize(
-                Decimal("0.01"), rounding=ROUND_HALF_UP
-            )
+            new_total = (reconciliation_line.amount + calc.tax_amount).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
             reconciliation_line.amount = new_total
-            rec_rate_loc = getattr(reconciliation_line, "exchange_rate_local", Decimal("1.000000")) or Decimal("1.000000")
-            rec_rate_grp = getattr(reconciliation_line, "exchange_rate_group", Decimal("1.000000")) or Decimal("1.000000")
+            rec_rate_loc = getattr(reconciliation_line, "exchange_rate_local", Decimal("1.000000")) or Decimal(
+                "1.000000"
+            )
+            rec_rate_grp = getattr(reconciliation_line, "exchange_rate_group", Decimal("1.000000")) or Decimal(
+                "1.000000"
+            )
             if reconciliation_line.amount_local is not None:
-                reconciliation_line.amount_local = (new_total * rec_rate_loc).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                reconciliation_line.amount_local = (new_total * rec_rate_loc).quantize(
+                    Decimal("0.01"), rounding=ROUND_HALF_UP
+                )
                 post_delta_loc = (entry.total_debits_local - entry.total_credits_local - pre_delta_loc).quantize(
                     Decimal("0.01"), rounding=ROUND_HALF_UP
                 )
@@ -318,7 +323,9 @@ class TaxLocalizationEngine:
                     else:
                         reconciliation_line.amount_local += post_delta_loc
             if reconciliation_line.amount_group is not None:
-                reconciliation_line.amount_group = (new_total * rec_rate_grp).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+                reconciliation_line.amount_group = (new_total * rec_rate_grp).quantize(
+                    Decimal("0.01"), rounding=ROUND_HALF_UP
+                )
                 post_delta_grp = (entry.total_debits_group - entry.total_credits_group - pre_delta_grp).quantize(
                     Decimal("0.01"), rounding=ROUND_HALF_UP
                 )
@@ -352,7 +359,7 @@ class TaxLocalizationEngine:
 
     def generate_tax_return(
         self,
-        entries: List[JournalEntry],
+        entries: list[JournalEntry],
         jurisdiction: TaxJurisdiction,
         period_str: str,
     ) -> TaxReturnSummary:

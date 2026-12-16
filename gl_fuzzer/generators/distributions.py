@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import math
 from datetime import date, datetime, time, timedelta
-from decimal import Decimal, ROUND_HALF_UP
-from typing import Optional, Tuple
+from decimal import ROUND_HALF_UP, Decimal
+
 import numpy as np
 
 
@@ -13,9 +13,7 @@ class BenfordDistribution:
     """Utilities for Benford's Law generation and statistical profiling."""
 
     # Benford theoretical first-digit probabilities: P(d) = log10(1 + 1/d)
-    THEORETICAL_PROBS = {
-        d: math.log10(1.0 + 1.0 / d) for d in range(1, 10)
-    }
+    THEORETICAL_PROBS = {d: math.log10(1.0 + 1.0 / d) for d in range(1, 10)}
 
     @classmethod
     def get_theoretical_array(cls) -> np.ndarray:
@@ -35,7 +33,7 @@ class BenfordDistribution:
         return int(rng.integers(1, 10))
 
     @classmethod
-    def sample_skewed_first_digit(cls, rng: np.random.Generator, bias_digits: Tuple[int, ...] = (7, 8, 9)) -> int:
+    def sample_skewed_first_digit(cls, rng: np.random.Generator, bias_digits: tuple[int, ...] = (7, 8, 9)) -> int:
         """Draw a leading digit heavily biased towards 7, 8, or 9 (typical fraud signal)."""
         if rng.random() < 0.75:
             return int(rng.choice(bias_digits))
@@ -43,7 +41,7 @@ class BenfordDistribution:
 
     @classmethod
     def synthesize_amount_with_first_digit(
-        cls, first_digit: int, magnitude_min: int = 2, magnitude_max: int = 5, rng: Optional[np.random.Generator] = None
+        cls, first_digit: int, magnitude_min: int = 2, magnitude_max: int = 5, rng: np.random.Generator | None = None
     ) -> Decimal:
         """Synthesize an amount whose leading digit is explicitly set to first_digit."""
         if rng is None:
@@ -55,17 +53,16 @@ class BenfordDistribution:
         return (Decimal(cents_int) / Decimal(100)).quantize(Decimal("0.01"))
 
 
-
 class LogNormalAmountGenerator:
     """Generates monetary amounts following empirical log-normal accounting distributions."""
 
     def __init__(
         self,
-        mean_log: float = 7.5,    # exp(7.5) ~ $1,808 median
-        sigma_log: float = 1.3,   # moderate dispersion
+        mean_log: float = 7.5,  # exp(7.5) ~ $1,808 median
+        sigma_log: float = 1.3,  # moderate dispersion
         min_amount: Decimal = Decimal("10.00"),
         max_amount: Decimal = Decimal("5000000.00"),
-        rng: Optional[np.random.Generator] = None,
+        rng: np.random.Generator | None = None,
     ):
         self.mean_log = mean_log
         self.sigma_log = sigma_log
@@ -91,7 +88,7 @@ class BusinessCalendar:
         self,
         start_date: date = date(2026, 1, 1),
         end_date: date = date(2026, 12, 31),
-        rng: Optional[np.random.Generator] = None,
+        rng: np.random.Generator | None = None,
     ):
         if start_date > end_date:
             raise ValueError(f"start_date ({start_date}) must be <= end_date ({end_date})")

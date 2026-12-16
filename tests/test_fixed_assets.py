@@ -1,7 +1,6 @@
 """Test suite for Fixed Assets subledger, depreciation models, impairments, and fraud mutators."""
 
 from decimal import Decimal
-import pytest
 
 from gl_fuzzer.subledgers.fixed_assets import (
     AssetClass,
@@ -9,12 +8,9 @@ from gl_fuzzer.subledgers.fixed_assets import (
     AssetStatus,
     CapitalizationThresholdEvasionMutator,
     DepreciationMethod,
-    FixedAssetMaster,
     FixedAssetSubledger,
-    ImpairmentOmissionMutator,
     ZombieAssetMutator,
 )
-from gl_fuzzer.verification.invariants import InvariantVerifier
 
 
 def test_fixed_asset_capitalization_threshold():
@@ -102,9 +98,7 @@ def test_units_of_production_depreciation():
     assert asset is not None
 
     # 5,000 units produced: 5000 / 100000 * 90000 = 4500.00
-    dep_entry = subledger.calculate_monthly_depreciation(
-        asset.asset_id, "2026-01-31", units_produced=Decimal("5000")
-    )
+    dep_entry = subledger.calculate_monthly_depreciation(asset.asset_id, "2026-01-31", units_produced=Decimal("5000"))
     assert dep_entry is not None
     assert dep_entry.is_balanced
     assert dep_entry.total_debits == Decimal("4500.00")
@@ -273,4 +267,3 @@ def test_asset_retirement_with_revaluation_surplus():
     assert ret_entry.is_balanced
     assert ret_entry.fiscal_year == 2026
     assert ret_entry.fiscal_period == 12
-

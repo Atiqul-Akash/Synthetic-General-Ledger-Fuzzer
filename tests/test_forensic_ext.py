@@ -8,22 +8,39 @@ Validates detection of:
 """
 
 from decimal import Decimal
-import pytest
 
-from gl_fuzzer.models.journal import JournalEntry, LineItem, DocumentType, DebitCredit
+from gl_fuzzer.models.journal import DebitCredit, DocumentType, JournalEntry, LineItem
 from gl_fuzzer.verification.audit_metrics import ForensicAuditEvaluator
 
 
-def _create_sample_entry(doc_type, doc_num, lines=None, is_anomaly=False, anomaly_ids=None, ref="PO-100", header="Test"):
+def _create_sample_entry(
+    doc_type, doc_num, lines=None, is_anomaly=False, anomaly_ids=None, ref="PO-100", header="Test"
+):
     entry_id = f"ENT-{doc_num}"
     if lines is None:
         lines = [
-            LineItem(line_id=f"{entry_id}-1", entry_id=entry_id, line_number=1, account_code="10000",
-                     debit_credit=DebitCredit.DEBIT, amount=Decimal("1000.00"),
-                     amount_local=Decimal("1000.00"), amount_group=Decimal("1000.00"), currency="USD"),
-            LineItem(line_id=f"{entry_id}-2", entry_id=entry_id, line_number=2, account_code="20000",
-                     debit_credit=DebitCredit.CREDIT, amount=Decimal("1000.00"),
-                     amount_local=Decimal("1000.00"), amount_group=Decimal("1000.00"), currency="USD"),
+            LineItem(
+                line_id=f"{entry_id}-1",
+                entry_id=entry_id,
+                line_number=1,
+                account_code="10000",
+                debit_credit=DebitCredit.DEBIT,
+                amount=Decimal("1000.00"),
+                amount_local=Decimal("1000.00"),
+                amount_group=Decimal("1000.00"),
+                currency="USD",
+            ),
+            LineItem(
+                line_id=f"{entry_id}-2",
+                entry_id=entry_id,
+                line_number=2,
+                account_code="20000",
+                debit_credit=DebitCredit.CREDIT,
+                amount=Decimal("1000.00"),
+                amount_local=Decimal("1000.00"),
+                amount_group=Decimal("1000.00"),
+                currency="USD",
+            ),
         ]
     return JournalEntry(
         entry_id=entry_id,
@@ -47,15 +64,39 @@ def test_detect_wht_evasion_clean():
     """Validates that a compliant payment with WHT line is not flagged as evasion."""
     entry_id = "ENT-1500000001"
     lines = [
-        LineItem(line_id=f"{entry_id}-1", entry_id=entry_id, line_number=1, account_code="20000",
-                 debit_credit=DebitCredit.DEBIT, amount=Decimal("1000.00"),
-                 amount_local=Decimal("1000.00"), amount_group=Decimal("1000.00"), currency="USD"),
-        LineItem(line_id=f"{entry_id}-2", entry_id=entry_id, line_number=2, account_code="10000",
-                 debit_credit=DebitCredit.CREDIT, amount=Decimal("900.00"),
-                 amount_local=Decimal("900.00"), amount_group=Decimal("900.00"), currency="USD"),
-        LineItem(line_id=f"{entry_id}-3", entry_id=entry_id, line_number=3, account_code="22200",
-                 debit_credit=DebitCredit.CREDIT, amount=Decimal("100.00"),
-                 amount_local=Decimal("100.00"), amount_group=Decimal("100.00"), currency="USD"),
+        LineItem(
+            line_id=f"{entry_id}-1",
+            entry_id=entry_id,
+            line_number=1,
+            account_code="20000",
+            debit_credit=DebitCredit.DEBIT,
+            amount=Decimal("1000.00"),
+            amount_local=Decimal("1000.00"),
+            amount_group=Decimal("1000.00"),
+            currency="USD",
+        ),
+        LineItem(
+            line_id=f"{entry_id}-2",
+            entry_id=entry_id,
+            line_number=2,
+            account_code="10000",
+            debit_credit=DebitCredit.CREDIT,
+            amount=Decimal("900.00"),
+            amount_local=Decimal("900.00"),
+            amount_group=Decimal("900.00"),
+            currency="USD",
+        ),
+        LineItem(
+            line_id=f"{entry_id}-3",
+            entry_id=entry_id,
+            line_number=3,
+            account_code="22200",
+            debit_credit=DebitCredit.CREDIT,
+            amount=Decimal("100.00"),
+            amount_local=Decimal("100.00"),
+            amount_group=Decimal("100.00"),
+            currency="USD",
+        ),
     ]
     entry = _create_sample_entry(DocumentType.KZ, "1500000001", lines=lines, header="Vendor Payment WHT compliant")
     res = ForensicAuditEvaluator.detect_wht_evasion([entry])
@@ -66,7 +107,8 @@ def test_detect_wht_evasion_clean():
 def test_detect_wht_evasion_flagged_by_anomaly_id():
     """Validates that an entry flagged with TAX_EVASION_ZERO_WHT is detected."""
     entry = _create_sample_entry(
-        DocumentType.KZ, "1500000002",
+        DocumentType.KZ,
+        "1500000002",
         is_anomaly=True,
         anomaly_ids=["TAX_EVASION_ZERO_WHT"],
         header="Bypassed withholding tax",
@@ -81,12 +123,28 @@ def test_detect_wht_evasion_flagged_by_rule():
     """Validates that a large payment mentioning WHT but lacking account 22200 is flagged."""
     entry_id = "ENT-1500000003"
     lines = [
-        LineItem(line_id=f"{entry_id}-1", entry_id=entry_id, line_number=1, account_code="20000",
-                 debit_credit=DebitCredit.DEBIT, amount=Decimal("5000.00"),
-                 amount_local=Decimal("5000.00"), amount_group=Decimal("5000.00"), currency="USD"),
-        LineItem(line_id=f"{entry_id}-2", entry_id=entry_id, line_number=2, account_code="10000",
-                 debit_credit=DebitCredit.CREDIT, amount=Decimal("5000.00"),
-                 amount_local=Decimal("5000.00"), amount_group=Decimal("5000.00"), currency="USD"),
+        LineItem(
+            line_id=f"{entry_id}-1",
+            entry_id=entry_id,
+            line_number=1,
+            account_code="20000",
+            debit_credit=DebitCredit.DEBIT,
+            amount=Decimal("5000.00"),
+            amount_local=Decimal("5000.00"),
+            amount_group=Decimal("5000.00"),
+            currency="USD",
+        ),
+        LineItem(
+            line_id=f"{entry_id}-2",
+            entry_id=entry_id,
+            line_number=2,
+            account_code="10000",
+            debit_credit=DebitCredit.CREDIT,
+            amount=Decimal("5000.00"),
+            amount_local=Decimal("5000.00"),
+            amount_group=Decimal("5000.00"),
+            currency="USD",
+        ),
     ]
     entry = _create_sample_entry(DocumentType.KZ, "1500000003", lines=lines, header="WHT services payment full")
     res = ForensicAuditEvaluator.detect_wht_evasion([entry])
@@ -106,7 +164,8 @@ def test_detect_phantom_po_bypass_clean():
 def test_detect_phantom_po_bypass_flagged():
     """Validates that a vendor invoice without matching GR and with phantom characteristics is caught."""
     inv_entry = _create_sample_entry(
-        DocumentType.RE, "5100000002",
+        DocumentType.RE,
+        "5100000002",
         ref="PO-PHANTOM-888",
         header="PHANTOM PO Direct Invoicing",
         is_anomaly=True,
@@ -122,12 +181,28 @@ def test_detect_inventory_shrinkage_concealment_clean():
     """Validates that standard COGS reduction does not trigger shrinkage flags."""
     entry_id = "ENT-4900000001"
     lines = [
-        LineItem(line_id=f"{entry_id}-1", entry_id=entry_id, line_number=1, account_code="50000",
-                 debit_credit=DebitCredit.DEBIT, amount=Decimal("300.00"),
-                 amount_local=Decimal("300.00"), amount_group=Decimal("300.00"), currency="USD"),
-        LineItem(line_id=f"{entry_id}-2", entry_id=entry_id, line_number=2, account_code="14000",
-                 debit_credit=DebitCredit.CREDIT, amount=Decimal("300.00"),
-                 amount_local=Decimal("300.00"), amount_group=Decimal("300.00"), currency="USD"),
+        LineItem(
+            line_id=f"{entry_id}-1",
+            entry_id=entry_id,
+            line_number=1,
+            account_code="50000",
+            debit_credit=DebitCredit.DEBIT,
+            amount=Decimal("300.00"),
+            amount_local=Decimal("300.00"),
+            amount_group=Decimal("300.00"),
+            currency="USD",
+        ),
+        LineItem(
+            line_id=f"{entry_id}-2",
+            entry_id=entry_id,
+            line_number=2,
+            account_code="14000",
+            debit_credit=DebitCredit.CREDIT,
+            amount=Decimal("300.00"),
+            amount_local=Decimal("300.00"),
+            amount_group=Decimal("300.00"),
+            currency="USD",
+        ),
     ]
     entry = _create_sample_entry(DocumentType.GI, "4900000001", lines=lines, header="Goods Issue to Cost Center")
     res = ForensicAuditEvaluator.detect_inventory_shrinkage_concealment([entry])
@@ -139,12 +214,28 @@ def test_detect_inventory_shrinkage_concealment_flagged():
     """Validates that inventory credited into suspense (99999) triggers a fraud flag."""
     entry_id = "ENT-1000000099"
     lines = [
-        LineItem(line_id=f"{entry_id}-1", entry_id=entry_id, line_number=1, account_code="99999",
-                 debit_credit=DebitCredit.DEBIT, amount=Decimal("12000.00"),
-                 amount_local=Decimal("12000.00"), amount_group=Decimal("12000.00"), currency="USD"),
-        LineItem(line_id=f"{entry_id}-2", entry_id=entry_id, line_number=2, account_code="14000",
-                 debit_credit=DebitCredit.CREDIT, amount=Decimal("12000.00"),
-                 amount_local=Decimal("12000.00"), amount_group=Decimal("12000.00"), currency="USD"),
+        LineItem(
+            line_id=f"{entry_id}-1",
+            entry_id=entry_id,
+            line_number=1,
+            account_code="99999",
+            debit_credit=DebitCredit.DEBIT,
+            amount=Decimal("12000.00"),
+            amount_local=Decimal("12000.00"),
+            amount_group=Decimal("12000.00"),
+            currency="USD",
+        ),
+        LineItem(
+            line_id=f"{entry_id}-2",
+            entry_id=entry_id,
+            line_number=2,
+            account_code="14000",
+            debit_credit=DebitCredit.CREDIT,
+            amount=Decimal("12000.00"),
+            amount_local=Decimal("12000.00"),
+            amount_group=Decimal("12000.00"),
+            currency="USD",
+        ),
     ]
     entry = _create_sample_entry(DocumentType.SA, "1000000099", lines=lines, header="Inventory balancing adjustment")
     res = ForensicAuditEvaluator.detect_inventory_shrinkage_concealment([entry])

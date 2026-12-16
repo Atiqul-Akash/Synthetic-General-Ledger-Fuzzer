@@ -1,18 +1,18 @@
 """Unit tests for Parquet, CSV, SAP BSEG, and Manifest exporters."""
 
-from decimal import Decimal
-from pathlib import Path
 import json
+from pathlib import Path
+
 import pyarrow.parquet as pq
 import pytest
 
+from gl_fuzzer.exporters.csv_exporter import CSVGLExporter
+from gl_fuzzer.exporters.manifest_exporter import ManifestExporter
+from gl_fuzzer.exporters.parquet_exporter import ParquetGLExporter
+from gl_fuzzer.exporters.sap_bseg_exporter import SAPBSEGExporter
+from gl_fuzzer.generators.base_engine import BaseSynthesisEngine
 from gl_fuzzer.models.journal import Batch
 from gl_fuzzer.models.manifest import AnomalyRecord, AnomalyType, GroundTruthManifest
-from gl_fuzzer.generators.base_engine import BaseSynthesisEngine
-from gl_fuzzer.exporters.parquet_exporter import ParquetGLExporter
-from gl_fuzzer.exporters.csv_exporter import CSVGLExporter
-from gl_fuzzer.exporters.sap_bseg_exporter import SAPBSEGExporter
-from gl_fuzzer.exporters.manifest_exporter import ManifestExporter
 
 
 @pytest.fixture
@@ -42,7 +42,7 @@ def test_csv_export(tmp_path: Path, sample_batch: Batch):
     assert out_path.exists()
     assert len(sha256_hash) == 64
 
-    with open(out_path, "r", encoding="utf-8") as f:
+    with open(out_path, encoding="utf-8") as f:
         lines = f.readlines()
     # 1 header line + line items
     assert len(lines) == sample_batch.total_line_count + 1
@@ -64,7 +64,8 @@ def test_sap_bseg_export(tmp_path: Path, sample_batch: Batch):
     assert len(bseg_hash) == 64
 
     import csv
-    with open(bseg_path, "r", encoding="utf-8") as f:
+
+    with open(bseg_path, encoding="utf-8") as f:
         reader = csv.DictReader(f)
         row = next(reader)
         assert "DMBTR" in row
@@ -95,7 +96,7 @@ def test_manifest_export(tmp_path: Path):
     assert p_path.exists()
     assert len(j_hash) == 64
 
-    with open(json_path, "r", encoding="utf-8") as f:
+    with open(json_path, encoding="utf-8") as f:
         loaded = json.load(f)
     assert loaded["dataset_id"] == "TEST_RUN_01"
     assert loaded["manifest_sha256"] == j_hash

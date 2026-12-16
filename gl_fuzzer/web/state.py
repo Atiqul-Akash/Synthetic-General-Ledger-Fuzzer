@@ -2,39 +2,31 @@
 
 from __future__ import annotations
 
+import threading
 from collections import Counter
 from datetime import datetime, timezone
 from decimal import Decimal
-import http.server
-import io
-import json
-import os
 from pathlib import Path
-import shutil
-import socketserver
-import threading
-import urllib.parse
-import webbrowser
-from typing import Any, Dict, List, Optional
+from typing import Any
 
-from gl_fuzzer.models.coa import ChartOfAccounts
-from gl_fuzzer.models.journal import Batch, JournalEntry, DocumentType
-from gl_fuzzer.models.manifest import AnomalyRecord, GroundTruthManifest
-from gl_fuzzer.paths import get_app_data_dir, get_asset_path
-from gl_fuzzer.generators.base_engine import BaseSynthesisEngine
-from gl_fuzzer.anomalies.pipeline import AnomalyPipeline
-from gl_fuzzer.anomalies.smurfing import SmurfingMutator
-from gl_fuzzer.anomalies.ghost_entries import GhostEntriesMutator
-from gl_fuzzer.anomalies.benford_skew import BenfordSkewMutator
 from gl_fuzzer.anomalies.anomalous_pairings import AnomalousPairingsMutator
+from gl_fuzzer.anomalies.benford_skew import BenfordSkewMutator
+from gl_fuzzer.anomalies.ghost_entries import GhostEntriesMutator
+from gl_fuzzer.anomalies.pipeline import AnomalyPipeline
 from gl_fuzzer.anomalies.round_tripping import CircularRoundTrippingMutator
-from gl_fuzzer.verification.invariants import InvariantVerifier
-from gl_fuzzer.verification.audit_metrics import ForensicAuditEvaluator
-from gl_fuzzer.exporters.parquet_exporter import ParquetGLExporter
-from gl_fuzzer.exporters.csv_exporter import CSVGLExporter
-from gl_fuzzer.exporters.sap_bseg_exporter import SAPBSEGExporter
+from gl_fuzzer.anomalies.smurfing import SmurfingMutator
 from gl_fuzzer.exporters.acdoca_exporter import SAPACDOCAExporter
+from gl_fuzzer.exporters.csv_exporter import CSVGLExporter
 from gl_fuzzer.exporters.manifest_exporter import ManifestExporter
+from gl_fuzzer.exporters.parquet_exporter import ParquetGLExporter
+from gl_fuzzer.exporters.sap_bseg_exporter import SAPBSEGExporter
+from gl_fuzzer.generators.base_engine import BaseSynthesisEngine
+from gl_fuzzer.models.coa import ChartOfAccounts
+from gl_fuzzer.models.journal import Batch, DocumentType
+from gl_fuzzer.models.manifest import AnomalyRecord, GroundTruthManifest
+from gl_fuzzer.paths import get_app_data_dir
+from gl_fuzzer.verification.audit_metrics import ForensicAuditEvaluator
+from gl_fuzzer.verification.invariants import InvariantVerifier
 
 
 class GLAppState:
@@ -42,33 +34,34 @@ class GLAppState:
 
     def __init__(self):
         self._lock = threading.RLock()
-        self.batch: Optional[Batch] = None
-        self.manifest: Optional[GroundTruthManifest] = None
-        self.anomaly_records: List[AnomalyRecord] = []
+        self.batch: Batch | None = None
+        self.manifest: GroundTruthManifest | None = None
+        self.anomaly_records: list[AnomalyRecord] = []
         self.output_dir: Path = get_app_data_dir("web_gui_output")
         self.output_dir.mkdir(parents=True, exist_ok=True)
-        self.exported_files: Dict[str, Path] = {}
+        self.exported_files: dict[str, Path] = {}
 
     def generate(
         self,
         count: int = 1000,
         anomaly_rate: float = 0.05,
-        seed: Optional[int] = 42,
-        enabled_anomalies: Optional[Dict[str, bool]] = None,
-        tax_jurisdiction: Optional[str] = None,
+        seed: int | None = 42,
+        enabled_anomalies: dict[str, bool] | None = None,
+        tax_jurisdiction: str | None = None,
         enable_wht: bool = False,
         enable_subledgers: bool = False,
         multi_currency: bool = False,
         seasonality: bool = False,
         fagl_fcv: bool = False,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Synthesizes a new batch, fuzzes it, verifies invariants, and writes exports."""
         with self._lock:
             coa = ChartOfAccounts.create_default()
 
             tax_eng = None
             if tax_jurisdiction:
-                from gl_fuzzer.tax import TaxLocalizationEngine, TaxJurisdiction
+                from gl_fuzzer.tax import TaxJurisdiction, TaxLocalizationEngine
+
                 jur_enum = TaxJurisdiction.from_code(tax_jurisdiction)
                 tax_eng = TaxLocalizationEngine(default_jurisdiction=jur_enum)
 
@@ -76,7 +69,8 @@ class GLAppState:
             twm = None
             sfe = None
             if enable_subledgers:
-                from gl_fuzzer.subledgers import WarehouseInventory, ThreeWayMatchingEngine, SalesOrderFulfillmentEngine
+                from gl_fuzzer.subledgers import SalesOrderFulfillmentEngine, ThreeWayMatchingEngine, WarehouseInventory
+
                 inv = WarehouseInventory.create_default()
                 twm = ThreeWayMatchingEngine(inventory=inv, coa=coa)
                 sfe = SalesOrderFulfillmentEngine(inventory=inv, coa=coa)
@@ -118,6 +112,7 @@ class GLAppState:
 
             if enable_wht:
                 from gl_fuzzer.tax.withholding import WithholdingTaxEngine
+
                 wht_eng = WithholdingTaxEngine()
                 for e in self.batch.entries:
                     if e.document_type == DocumentType.KZ:
@@ -126,6 +121,7 @@ class GLAppState:
             chunk_helper = None
             if multi_currency or seasonality:
                 from gl_fuzzer.generators.streaming_engine import ChunkedSynthesisEngine
+
                 chunk_helper = ChunkedSynthesisEngine(
                     coa=coa,
                     seed=seed,
@@ -136,12 +132,12 @@ class GLAppState:
 
             if fagl_fcv:
                 from datetime import date as _date
+
                 from gl_fuzzer.models.currency import ExchangeRateProvider
                 from gl_fuzzer.subledgers.fx_revaluation import ForeignCurrencyValuationEngine
+
                 fx_prov = getattr(chunk_helper, "fx_provider", None) or ExchangeRateProvider(seed=seed)
-                fcv_eng = ForeignCurrencyValuationEngine(
-                    coa=coa, fx_provider=fx_prov, base_currency="USD", seed=seed
-                )
+                fcv_eng = ForeignCurrencyValuationEngine(coa=coa, fx_provider=fx_prov, base_currency="USD", seed=seed)
                 val_date = _date(2026, 12, 31)
                 open_items = fcv_eng.extract_open_foreign_items(self.batch)
                 if open_items:
@@ -214,7 +210,7 @@ class GLAppState:
 
             return self.get_summary(inv_report)
 
-    def get_summary(self, inv_report: Optional[Any] = None) -> Dict[str, Any]:
+    def get_summary(self, inv_report: Any | None = None) -> dict[str, Any]:
         """Returns JSON summary of current generation."""
         with self._lock:
             if not self.batch or not self.manifest:
@@ -237,38 +233,42 @@ class GLAppState:
             for e in preview_source:
                 lines_data = []
                 for l in e.lines:
-                    lines_data.append({
-                        "line_id": l.line_id,
-                        "line_number": l.line_number,
-                        "account_code": l.account_code,
-                        "account_name": l.account_name,
-                        "debit_credit": l.debit_credit.value,
-                        "amount": f"{l.amount:.2f}",
-                        "posting_key": l.posting_key,
-                        "vendor_id": l.vendor_id or "",
-                        "customer_id": l.customer_id or "",
-                        "trading_partner": l.trading_partner or "",
-                        "cost_center": l.cost_center or "",
-                        "line_text": l.line_text,
-                    })
+                    lines_data.append(
+                        {
+                            "line_id": l.line_id,
+                            "line_number": l.line_number,
+                            "account_code": l.account_code,
+                            "account_name": l.account_name,
+                            "debit_credit": l.debit_credit.value,
+                            "amount": f"{l.amount:.2f}",
+                            "posting_key": l.posting_key,
+                            "vendor_id": l.vendor_id or "",
+                            "customer_id": l.customer_id or "",
+                            "trading_partner": l.trading_partner or "",
+                            "cost_center": l.cost_center or "",
+                            "line_text": l.line_text,
+                        }
+                    )
 
-                sample_entries.append({
-                    "entry_id": e.entry_id,
-                    "document_number": e.document_number,
-                    "company_code": e.company_code,
-                    "document_type": e.document_type.value,
-                    "posting_date": e.posting_date,
-                    "entry_time": e.entry_time,
-                    "created_by": e.created_by,
-                    "business_cycle": e.business_cycle,
-                    "header_text": e.header_text,
-                    "total_debits": f"{e.total_debits:.2f}",
-                    "total_credits": f"{e.total_credits:.2f}",
-                    "is_balanced": e.is_balanced,
-                    "is_anomaly": e.is_anomaly,
-                    "anomaly_ids": e.anomaly_ids,
-                    "lines": lines_data,
-                })
+                sample_entries.append(
+                    {
+                        "entry_id": e.entry_id,
+                        "document_number": e.document_number,
+                        "company_code": e.company_code,
+                        "document_type": e.document_type.value,
+                        "posting_date": e.posting_date,
+                        "entry_time": e.entry_time,
+                        "created_by": e.created_by,
+                        "business_cycle": e.business_cycle,
+                        "header_text": e.header_text,
+                        "total_debits": f"{e.total_debits:.2f}",
+                        "total_credits": f"{e.total_credits:.2f}",
+                        "is_balanced": e.is_balanced,
+                        "is_anomaly": e.is_anomaly,
+                        "anomaly_ids": e.anomaly_ids,
+                        "lines": lines_data,
+                    }
+                )
 
             return {
                 "status": "READY",
@@ -287,7 +287,7 @@ class GLAppState:
                 "dataset_sha256": self.manifest.dataset_sha256,
             }
 
-    def run_audit(self) -> Dict[str, Any]:
+    def run_audit(self) -> dict[str, Any]:
         """Runs the 5 SOX 404 audit screening tests on current batch."""
         with self._lock:
             if not self.batch:
@@ -307,20 +307,22 @@ class GLAppState:
                 "intercompany": ic,
             }
 
-    def run_fuzzing_campaign(self, iterations: int = 3, count: int = 50, target: str = "mock") -> Dict[str, Any]:
+    def run_fuzzing_campaign(self, iterations: int = 3, count: int = 50, target: str = "mock") -> dict[str, Any]:
         """Runs dynamic security fuzzing feedback loop against target."""
         with self._lock:
             from gl_fuzzer.fuzzing import FuzzingCampaign, MockEnterpriseERPApplication, RelationalLedgerTarget
+
             coa = ChartOfAccounts.create_default()
             t = RelationalLedgerTarget(coa=coa) if target == "sqlite" else MockEnterpriseERPApplication(coa=coa)
             camp = FuzzingCampaign(target=t, coa=coa)
             report = camp.run(iterations=iterations, entries_per_iteration=count)
             return report.model_dump(mode="json")
 
-    def run_tax_report(self, jurisdiction: str = "EU_DE", period: str = "2026-Q1") -> Dict[str, Any]:
+    def run_tax_report(self, jurisdiction: str = "EU_DE", period: str = "2026-Q1") -> dict[str, Any]:
         """Runs tax return generation on current dataset."""
         with self._lock:
-            from gl_fuzzer.tax import TaxLocalizationEngine, TaxJurisdiction
+            from gl_fuzzer.tax import TaxJurisdiction, TaxLocalizationEngine
+
             if not self.batch or not self.batch.entries:
                 return {"error": "No dataset generated yet"}
             jur_enum = TaxJurisdiction.from_code(jurisdiction)
@@ -328,10 +330,13 @@ class GLAppState:
             res = eng.generate_tax_return(self.batch.entries, jurisdiction=jur_enum, period_str=period)
             return res.model_dump(mode="json")
 
-    def run_apt_campaign(self, campaign_type: str = "INVENTORY_MAP_CREEP_AND_OBSOLESCENCE", seed: int = 42) -> Dict[str, Any]:
+    def run_apt_campaign(
+        self, campaign_type: str = "INVENTORY_MAP_CREEP_AND_OBSOLESCENCE", seed: int = 42
+    ) -> dict[str, Any]:
         """Generates a multi-quarter APT adversarial narrative campaign."""
         with self._lock:
-            from gl_fuzzer.campaigns import APTNarrativeOrchestrator, APTCampaignType
+            from gl_fuzzer.campaigns import APTCampaignType, APTNarrativeOrchestrator
+
             coa = ChartOfAccounts.create_default()
             orch = APTNarrativeOrchestrator(coa=coa, seed=seed)
             try:
@@ -343,10 +348,11 @@ class GLAppState:
             res["vouchers_count"] = len(entries)
             return res
 
-    def run_mdm_audit(self, seed: int = 42, inject_anomalies: bool = True) -> Dict[str, Any]:
+    def run_mdm_audit(self, seed: int = 42, inject_anomalies: bool = True) -> dict[str, Any]:
         """Executes deep Master Data screening across vendors, customers, and employees."""
         with self._lock:
             from gl_fuzzer.mdm import MasterDataManager
+
             mdm = MasterDataManager.create_default(seed=seed)
             if inject_anomalies:
                 mdm.inject_sybil_vendor("VEND_001")
@@ -367,14 +373,17 @@ class GLAppState:
                 "employee_count": len(mdm.employees),
             }
 
-    def generate_remediation(self, rule_name: str = "RULE_WHT_EVASION") -> Dict[str, Any]:
+    def generate_remediation(self, rule_name: str = "RULE_WHT_EVASION") -> dict[str, Any]:
         """Generates automated remediation patches (SAP GGB0, ABAP BAdI, SQL, SOX controls)."""
         with self._lock:
             from gl_fuzzer.remediation import RemediationAdvisor
-            patch = RemediationAdvisor.advise_for_finding({
-                "finding_type": rule_name,
-                "description": f"Audit vulnerability detected for {rule_name}",
-            })
+
+            patch = RemediationAdvisor.advise_for_finding(
+                {
+                    "finding_type": rule_name,
+                    "description": f"Audit vulnerability detected for {rule_name}",
+                }
+            )
             return patch.model_dump(mode="json")
 
     def run_agent_dialogue(
@@ -384,15 +393,12 @@ class GLAppState:
         voucher: str = "VCH-2026-9081",
         amount: str = "$125,000.00",
         vendor: str = "Apex Strategic Advisory Partners",
-        custom_objections: Optional[List[str]] = None,
-    ) -> Dict[str, Any]:
+        custom_objections: list[str] | None = None,
+    ) -> dict[str, Any]:
         """Generates conversational social engineering thread via Generative LLM Fraud Agent."""
         with self._lock:
             from gl_fuzzer.agents import (
                 AgentPersona,
-                ExecutivePretextAgent,
-                CollusiveVendorAgent,
-                AuditorDeceptionAgent,
                 MultiTurnDialogueSimulator,
             )
             from gl_fuzzer.documents.email_generator import EmailThreadGenerator
@@ -424,15 +430,15 @@ class GLAppState:
         protocol: str = "ANSI_X12_810",
         count: int = 5,
         amount: float = 12500.50,
-        anomalies: Optional[List[str]] = None,
-    ) -> Dict[str, Any]:
+        anomalies: list[str] | None = None,
+    ) -> dict[str, Any]:
         """Generates valid or fuzzed legacy EDI / Mainframe / Banking stream."""
         with self._lock:
             from gl_fuzzer.legacy_protocols import (
-                LegacyProtocolType,
-                ProtocolFuzzAnomaly,
                 EDIEngine,
+                LegacyProtocolType,
                 MainframeEngine,
+                ProtocolFuzzAnomaly,
             )
 
             try:
@@ -468,17 +474,19 @@ class GLAppState:
             else:
                 mock_records = []
                 for i in range(1, count + 1):
-                    mock_records.append({
-                        "doc_id": f"VCH{i:05d}",
-                        "date": "20260414",
-                        "account": f"1010{i:04d}",
-                        "dr_cr": "CR" if i % 2 == 0 else "DR",
-                        "amount": str(amount),
-                        "routing": "021000021",
-                        "description": f"EXPEDITED SETTLEMENT LINE {i}",
-                        "vendor_id": f"VEND{i:04d}",
-                        "name": "NORTHERN INDUSTRIAL CORP",
-                    })
+                    mock_records.append(
+                        {
+                            "doc_id": f"VCH{i:05d}",
+                            "date": "20260414",
+                            "account": f"1010{i:04d}",
+                            "dr_cr": "CR" if i % 2 == 0 else "DR",
+                            "amount": str(amount),
+                            "routing": "021000021",
+                            "description": f"EXPEDITED SETTLEMENT LINE {i}",
+                            "vendor_id": f"VEND{i:04d}",
+                            "name": "NORTHERN INDUSTRIAL CORP",
+                        }
+                    )
                 result = MainframeEngine.generate_payload(
                     protocol=proto_enum,
                     records=mock_records,
@@ -509,14 +517,17 @@ class GLAppState:
                 "download_url": f"/api/download/{out_filename}",
             }
 
-    def run_remediate_verify(self, rule_name: str = "ZERO_WHT") -> Dict[str, Any]:
+    def run_remediate_verify(self, rule_name: str = "ZERO_WHT") -> dict[str, Any]:
         """Synthesizes a remediation patch and verifies attack blocking in closed-loop sandbox."""
         with self._lock:
-            from gl_fuzzer.remediation import RemediationAdvisor, HealingLoopRunner
-            patch = RemediationAdvisor.advise_for_finding({
-                "finding_type": rule_name,
-                "description": f"Audit vulnerability detected for {rule_name}",
-            })
+            from gl_fuzzer.remediation import HealingLoopRunner, RemediationAdvisor
+
+            patch = RemediationAdvisor.advise_for_finding(
+                {
+                    "finding_type": rule_name,
+                    "description": f"Audit vulnerability detected for {rule_name}",
+                }
+            )
             verif = HealingLoopRunner.verify_patch(patch)
             return {
                 "patch": patch.model_dump(mode="json"),
@@ -527,7 +538,7 @@ class GLAppState:
         self,
         method: str = "STRAIGHT_LINE",
         inject_zombie: bool = False,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Runs Fixed Asset lifecycle (IAS 16 / IAS 36) and optional Zombie depreciation."""
         with self._lock:
             from gl_fuzzer.subledgers.fixed_assets import (
@@ -537,6 +548,7 @@ class GLAppState:
                 FixedAssetSubledger,
                 ZombieAssetMutator,
             )
+
             sub = FixedAssetSubledger()
             try:
                 dep_m = DepreciationMethod(method.upper())
@@ -546,8 +558,16 @@ class GLAppState:
             comps = []
             if dep_m == DepreciationMethod.COMPONENT:
                 comps = [
-                    AssetComponent(component_id="C1", description="Main Frame", cost=Decimal("80000.00"), useful_life_months=120),
-                    AssetComponent(component_id="C2", description="Control Unit", cost=Decimal("40000.00"), useful_life_months=60, depreciation_method=DepreciationMethod.DOUBLE_DECLINING),
+                    AssetComponent(
+                        component_id="C1", description="Main Frame", cost=Decimal("80000.00"), useful_life_months=120
+                    ),
+                    AssetComponent(
+                        component_id="C2",
+                        description="Control Unit",
+                        cost=Decimal("40000.00"),
+                        useful_life_months=60,
+                        depreciation_method=DepreciationMethod.DOUBLE_DECLINING,
+                    ),
                 ]
             asset, cap_entry = sub.register_asset(
                 description="CNC Precision Press",
@@ -587,7 +607,7 @@ class GLAppState:
                 "sample_entry_ids": [e.entry_id for e in generated],
             }
 
-    def run_subledger_treasury(self, inject_breach: bool = False) -> Dict[str, Any]:
+    def run_subledger_treasury(self, inject_breach: bool = False) -> dict[str, Any]:
         """Runs IFRS 9 Treasury Debt EIR amortization, IRS swap MTM, and covenant check."""
         with self._lock:
             from gl_fuzzer.subledgers.treasury import (
@@ -595,6 +615,7 @@ class GLAppState:
                 FacilityType,
                 TreasurySubledger,
             )
+
             ts = TreasurySubledger()
             fac, e_issue = ts.issue_facility(
                 facility_id="FAC-BOND-01",
@@ -609,7 +630,9 @@ class GLAppState:
             )
             e_int = ts.amortize_monthly_interest(fac.facility_id, "2026-01-31")
             swap = ts.register_interest_rate_swap("IRS-01", Decimal("500000.00"), Decimal("0.045"))
-            e_swap = ts.mark_to_market_swap(swap.swap_id, Decimal("-18500.00"), "2026-01-31", effectiveness_ratio=Decimal("0.92"))
+            e_swap = ts.mark_to_market_swap(
+                swap.swap_id, Decimal("-18500.00"), "2026-01-31", effectiveness_ratio=Decimal("0.92")
+            )
             cov = ts.evaluate_covenants(
                 total_debt=Decimal("1000000.00"),
                 ebitda=Decimal("220000.00") if inject_breach else Decimal("450000.00"),
@@ -634,26 +657,33 @@ class GLAppState:
                 "all_balanced": all(v.is_balanced for v in vouchers),
             }
 
-    def run_multicore_benchmark(self, entry_count: int = 800) -> Dict[str, Any]:
+    def run_multicore_benchmark(self, entry_count: int = 800) -> dict[str, Any]:
         """Benchmarks single-core vs multi-core process pool synthesis throughput."""
         with self._lock:
             from gl_fuzzer.generators.parallel_engine import MultiCoreSynthesisEngine
+
             eng = MultiCoreSynthesisEngine(max_workers=2, base_seed=42)
             return eng.benchmark(entry_count=max(50, min(5000, int(entry_count))))
 
-    def run_ml_synthesize(self, samples: int = 30, model_type: str = "gaussian_copula") -> Dict[str, Any]:
+    def run_ml_synthesize(self, samples: int = 30, model_type: str = "gaussian_copula") -> dict[str, Any]:
         """Fits Gaussian Copula or Tabular VAE on ledger entries and synthesizes samples."""
         with self._lock:
             n_req = max(5, min(200, int(samples)))
-            seed_entries = (self.batch.entries[:100] if self.batch and self.batch.entries else BaseSynthesisEngine(seed=42).generate_batch(target_entry_count=60).entries)
+            seed_entries = (
+                self.batch.entries[:100]
+                if self.batch and self.batch.entries
+                else BaseSynthesisEngine(seed=42).generate_batch(target_entry_count=60).entries
+            )
             if model_type == "tvae":
                 from gl_fuzzer.ml_generative.tvae_engine import TabularVAESynthesizer
+
                 tvae = TabularVAESynthesizer(seed=42)
                 tvae.fit(epochs=8, batch_size=16)
                 synth = tvae.synthesize_adversarial_vouchers(count=n_req)
                 model_label = "TabularVAESynthesizer"
             else:
                 from gl_fuzzer.ml_generative.gaussian_copula import GaussianCopulaSynthesizer
+
                 cop = GaussianCopulaSynthesizer(seed=42)
                 cop.fit(seed_entries)
                 synth = cop.synthesize_journal_entries(count=n_req, perturb_latent=True)
@@ -676,7 +706,7 @@ class GLAppState:
                 ],
             }
 
-    def run_erp_export(self, erp_format: str = "workday") -> Dict[str, Any]:
+    def run_erp_export(self, erp_format: str = "workday") -> dict[str, Any]:
         """Exports current ledger entries to Workday, D365, NetSuite, or Oracle Cloud format."""
         with self._lock:
             if not self.batch or not self.batch.entries:
@@ -687,15 +717,19 @@ class GLAppState:
             erp_dir.mkdir(parents=True, exist_ok=True)
             if fmt == "workday":
                 from gl_fuzzer.exporters.workday_exporter import WorkdayExporter
+
                 res = WorkdayExporter.export(entries, erp_dir)
             elif fmt == "d365":
                 from gl_fuzzer.exporters.d365_exporter import D365Exporter
+
                 res = D365Exporter.export(entries, erp_dir)
             elif fmt == "netsuite":
                 from gl_fuzzer.exporters.netsuite_exporter import NetSuiteExporter
+
                 res = NetSuiteExporter.export(entries, erp_dir)
             else:
                 from gl_fuzzer.exporters.oracle_fc_exporter import OracleFCExporter
+
                 res = OracleFCExporter.export(entries, erp_dir)
 
             artifacts = []
@@ -703,7 +737,14 @@ class GLAppState:
             first_download = ""
             for key, (fpath, digest) in res.items():
                 self.exported_files[fpath.name] = fpath
-                artifacts.append({"key": key, "filename": fpath.name, "sha256": digest, "download_url": f"/api/download/{fpath.name}"})
+                artifacts.append(
+                    {
+                        "key": key,
+                        "filename": fpath.name,
+                        "sha256": digest,
+                        "download_url": f"/api/download/{fpath.name}",
+                    }
+                )
                 if not first_download:
                     first_download = f"/api/download/{fpath.name}"
                     try:
@@ -719,30 +760,37 @@ class GLAppState:
                 "preview": preview,
             }
 
-    def run_dlt_notarize(self, driver: str = "evm") -> Dict[str, Any]:
+    def run_dlt_notarize(self, driver: str = "evm") -> dict[str, Any]:
         """Computes SHA-256 Merkle tree commitment and executes DLT smart-contract simulation."""
         with self._lock:
             if not self.batch or not self.batch.entries:
                 self.generate(count=100, anomaly_rate=0.05, seed=42)
             sample = self.batch.entries[:32]
             from gl_fuzzer.dlt.merkle_ledger import MerkleLedger
+
             ledger = MerkleLedger(sample)
             receipt = ledger.generate_triple_entry_receipt(0)
             proof_valid = MerkleLedger.verify_proof(receipt.entry_leaf_hash, receipt.proof_steps, receipt.root_hash)
             tree_ok = ledger.verify_entire_ledger()
 
-            extra: Dict[str, Any] = {}
+            extra: dict[str, Any] = {}
             if driver == "fabric":
                 from gl_fuzzer.dlt.fabric_driver import FabricLedgerSimulator
+
                 fab = FabricLedgerSimulator()
                 rwset = fab.simulate_create_voucher("WEB_VCH_01", Decimal("15000.00"))
                 committed = fab.commit_transaction(rwset, enforce_endorsement=True)
                 extra = {"driver": "HyperledgerFabric", "rwset_committed": committed, "channel": fab.channel_id}
             else:
                 from gl_fuzzer.dlt.evm_driver import EVMSmartContractSimulator
+
                 evm = EVMSmartContractSimulator()
                 ok = evm.transfer("0xTREASURY_ESCROW", "0xSETTLEMENT_POOL", 1000)
-                extra = {"driver": "EVMSmartContract", "transfer_ok": ok, "settlement_balance": evm.balance_of("0xSETTLEMENT_POOL")}
+                extra = {
+                    "driver": "EVMSmartContract",
+                    "transfer_ok": ok,
+                    "settlement_balance": evm.balance_of("0xSETTLEMENT_POOL"),
+                }
 
             return {
                 "merkle_root": ledger.root_hash,
@@ -752,7 +800,7 @@ class GLAppState:
                 "driver_result": extra,
             }
 
-    def run_document_generate(self, mismatch: str = "NO_MISMATCH", doc_kind: str = "INVOICE_PDF") -> Dict[str, Any]:
+    def run_document_generate(self, mismatch: str = "NO_MISMATCH", doc_kind: str = "INVOICE_PDF") -> dict[str, Any]:
         """Generates synthetic PDF invoice or waybill with optional multimodal fraud mismatch."""
         with self._lock:
             from gl_fuzzer.documents import (
@@ -760,6 +808,7 @@ class GLAppState:
                 FinancialPDFGenerator,
                 MultimodalMismatchInjector,
             )
+
             docs_dir = self.output_dir / "docs"
             docs_dir.mkdir(parents=True, exist_ok=True)
             if doc_kind.upper() == "WAYBILL_PDF":

@@ -1,6 +1,7 @@
 """Comprehensive unit tests for Operational Logistics & Stateful Subledgers."""
 
 from decimal import Decimal
+
 import pytest
 
 from gl_fuzzer.models.journal import DebitCredit, DocumentType
@@ -9,12 +10,12 @@ from gl_fuzzer.subledgers.inventory import (
     MaterialMasterItem,
     WarehouseInventory,
 )
+from gl_fuzzer.subledgers.order_fulfillment import (
+    SalesOrderFulfillmentEngine,
+)
 from gl_fuzzer.subledgers.three_way_match import (
     MatchResult,
     ThreeWayMatchingEngine,
-)
-from gl_fuzzer.subledgers.order_fulfillment import (
-    SalesOrderFulfillmentEngine,
 )
 from gl_fuzzer.verification.invariants import InvariantVerifier
 

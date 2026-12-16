@@ -1,21 +1,22 @@
 """Unit tests for the Calibrated Micro-Anomaly Library."""
 
 from decimal import Decimal
+
 import numpy as np
 import pytest
 
+from gl_fuzzer.anomalies.anomalous_pairings import AnomalousPairingsMutator
+from gl_fuzzer.anomalies.base_mutator import MutationContext
+from gl_fuzzer.anomalies.benford_skew import BenfordSkewMutator
+from gl_fuzzer.anomalies.ghost_entries import GhostEntriesMutator
+from gl_fuzzer.anomalies.pipeline import AnomalyPipeline
+from gl_fuzzer.anomalies.round_tripping import CircularRoundTrippingMutator
+from gl_fuzzer.anomalies.smurfing import SmurfingMutator
+from gl_fuzzer.generators.base_engine import BaseSynthesisEngine
+from gl_fuzzer.generators.distributions import BusinessCalendar
 from gl_fuzzer.models.coa import ChartOfAccounts
 from gl_fuzzer.models.journal import DocumentType
 from gl_fuzzer.models.manifest import AnomalyType
-from gl_fuzzer.generators.distributions import BusinessCalendar
-from gl_fuzzer.generators.base_engine import BaseSynthesisEngine
-from gl_fuzzer.anomalies.base_mutator import MutationContext
-from gl_fuzzer.anomalies.smurfing import SmurfingMutator
-from gl_fuzzer.anomalies.ghost_entries import GhostEntriesMutator
-from gl_fuzzer.anomalies.benford_skew import BenfordSkewMutator
-from gl_fuzzer.anomalies.anomalous_pairings import AnomalousPairingsMutator
-from gl_fuzzer.anomalies.round_tripping import CircularRoundTrippingMutator
-from gl_fuzzer.anomalies.pipeline import AnomalyPipeline
 
 
 @pytest.fixture
@@ -154,4 +155,3 @@ def test_pipeline_string_keys_in_rates_per_type():
     types_found = {r.anomaly_type.value for r in records}
     assert "SMURFING_SPLIT_APPROVAL" in types_found
     assert "BENFORD_FIRST_DIGIT_SKEW" not in types_found
-

@@ -5,18 +5,18 @@ from gl_fuzzer.streaming.base import (
     StreamBatchResult,
     StreamPublishResult,
 )
-from gl_fuzzer.streaming.serializers import (
-    ACDOCASerializer,
-    CloudEventsSerializer,
-    JSONSerializer,
+from gl_fuzzer.streaming.cloud_publishers import (
+    EventHubGLPublisher,
+    KinesisGLPublisher,
 )
 from gl_fuzzer.streaming.kafka_publisher import (
     EmbeddedKafkaBroker,
     KafkaGLPublisher,
 )
-from gl_fuzzer.streaming.cloud_publishers import (
-    EventHubGLPublisher,
-    KinesisGLPublisher,
+from gl_fuzzer.streaming.serializers import (
+    ACDOCASerializer,
+    CloudEventsSerializer,
+    JSONSerializer,
 )
 
 __all__ = [

@@ -1,12 +1,11 @@
 from datetime import date
-from decimal import Decimal, ROUND_HALF_UP
-from typing import List, Optional
-import uuid
+from decimal import ROUND_HALF_UP, Decimal
+
 import numpy as np
 
+from gl_fuzzer.generators.distributions import BusinessCalendar, LogNormalAmountGenerator
 from gl_fuzzer.models.coa import ChartOfAccounts
 from gl_fuzzer.models.journal import DebitCredit, DocumentType, JournalEntry, LineItem
-from gl_fuzzer.generators.distributions import BusinessCalendar, LogNormalAmountGenerator
 from gl_fuzzer.subledgers.fx_revaluation import ForeignCurrencyValuationEngine
 
 
@@ -17,21 +16,23 @@ class R2RCycleGenerator:
         self,
         coa: ChartOfAccounts,
         calendar: BusinessCalendar,
-        amount_gen: Optional[LogNormalAmountGenerator] = None,
-        rng: Optional[np.random.Generator] = None,
-        fx_engine: Optional[ForeignCurrencyValuationEngine] = None,
+        amount_gen: LogNormalAmountGenerator | None = None,
+        rng: np.random.Generator | None = None,
+        fx_engine: ForeignCurrencyValuationEngine | None = None,
     ):
         self.coa = coa
         self.calendar = calendar
         self.amount_gen = amount_gen or LogNormalAmountGenerator(mean_log=8.0, sigma_log=0.9, rng=rng)
         self.rng = rng or np.random.default_rng()
-        self.fx_engine = fx_engine or ForeignCurrencyValuationEngine(coa=self.coa, seed=int(self.rng.integers(1, 1000000)))
+        self.fx_engine = fx_engine or ForeignCurrencyValuationEngine(
+            coa=self.coa, seed=int(self.rng.integers(1, 1000000))
+        )
 
     def generate_depreciation_run(self, batch_id: str, company_code: str = "1000") -> JournalEntry:
         """Monthly fixed asset depreciation run."""
         close_date = self.calendar.random_month_end_date()
         close_time = self.calendar.normal_business_time()
-        entry_id = f"DOC_DEP_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
+        entry_id = f"DOC_DEP_{f'{int(self.rng.integers(0, 0xFFFFFFFF)):08X}'}"
         amount = self.amount_gen.generate()
 
         lines = [
@@ -82,11 +83,11 @@ class R2RCycleGenerator:
         """Bi-weekly or monthly payroll allocation entry (balanced 4-leg entry)."""
         p_date = self.calendar.random_business_date()
         p_time = self.calendar.normal_business_time()
-        entry_id = f"DOC_PAYROLL_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
+        entry_id = f"DOC_PAYROLL_{f'{int(self.rng.integers(0, 0xFFFFFFFF)):08X}'}"
 
         gross_salaries = self.amount_gen.generate()
         employer_tax_rate = Decimal("0.0765")  # 7.65% FICA/Medicare
-        withholding_rate = Decimal("0.22")     # 22% employee withholdings
+        withholding_rate = Decimal("0.22")  # 22% employee withholdings
 
         employer_tax = (gross_salaries * employer_tax_rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         withholding_tax = (gross_salaries * withholding_rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -169,7 +170,7 @@ class R2RCycleGenerator:
         """Month-end operating expense accrual voucher."""
         close_date = self.calendar.random_month_end_date()
         close_time = self.calendar.normal_business_time()
-        entry_id = f"DOC_ACCR_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
+        entry_id = f"DOC_ACCR_{f'{int(self.rng.integers(0, 0xFFFFFFFF)):08X}'}"
         amount = self.amount_gen.generate()
 
         lines = [
@@ -220,9 +221,9 @@ class R2RCycleGenerator:
         self,
         batch_id: str,
         company_code: str = "1000",
-        valuation_date: Optional[date] = None,
+        valuation_date: date | None = None,
         post_auto_reversal: bool = True,
-    ) -> List[JournalEntry]:
+    ) -> list[JournalEntry]:
         """Generates SAP FAGL_FCV month-end foreign currency valuation and Day-1 reversal vouchers."""
         v_date = valuation_date or self.calendar.random_month_end_date()
         return self.fx_engine.generate_synthetic_fcv_run(

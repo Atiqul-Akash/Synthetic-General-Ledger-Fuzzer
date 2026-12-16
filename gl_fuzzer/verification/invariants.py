@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import List, Optional
+
 from pydantic import BaseModel, Field
 
 from gl_fuzzer.models.journal import Batch, DebitCredit, JournalEntry
@@ -11,6 +11,7 @@ from gl_fuzzer.models.journal import Batch, DebitCredit, JournalEntry
 
 class InvariantViolation(BaseModel):
     """Details of a broken accounting invariant."""
+
     entry_id: str
     violation_type: str
     expected: str
@@ -20,22 +21,23 @@ class InvariantViolation(BaseModel):
 
 class InvariantReport(BaseModel):
     """Report summarizing invariant verification results."""
+
     total_entries_checked: int = 0
     total_lines_checked: int = 0
     total_debits: Decimal = Decimal("0.00")
     total_credits: Decimal = Decimal("0.00")
     is_globally_balanced: bool = True
     unbalanced_entries_count: int = 0
-    violations: List[InvariantViolation] = Field(default_factory=list)
+    violations: list[InvariantViolation] = Field(default_factory=list)
 
 
 class InvariantVerifier:
     """Verifies double-entry mathematical invariants across journal entries and batches."""
 
     @classmethod
-    def verify_entry(cls, entry: JournalEntry) -> List[InvariantViolation]:
+    def verify_entry(cls, entry: JournalEntry) -> list[InvariantViolation]:
         """Verifies a single journal entry."""
-        violations: List[InvariantViolation] = []
+        violations: list[InvariantViolation] = []
 
         # Check 1: Minimum leg count (must have at least one debit and at least one credit)
         debit_lines = [l for l in entry.lines if l.debit_credit == DebitCredit.DEBIT]
@@ -128,7 +130,7 @@ class InvariantVerifier:
         return report
 
     @classmethod
-    def verify_entries(cls, entries: List[JournalEntry]) -> InvariantReport:
+    def verify_entries(cls, entries: list[JournalEntry]) -> InvariantReport:
         """Verifies an arbitrary collection of journal entries."""
         tot_deb = sum((e.total_debits for e in entries), Decimal("0.00"))
         tot_crd = sum((e.total_credits for e in entries), Decimal("0.00"))

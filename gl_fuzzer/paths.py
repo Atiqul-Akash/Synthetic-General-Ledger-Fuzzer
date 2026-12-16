@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
 import sys
+from pathlib import Path
 
 
 def is_frozen() -> bool:
@@ -34,9 +34,7 @@ def _is_writable_dir(target: Path) -> bool:
     try:
         # Never treat system installation folders on Windows as user-writable data roots
         resolved_lower = str(target.resolve()).lower()
-        if os.name == "nt" and (
-            "\\program files" in resolved_lower or "\\windows\\" in resolved_lower
-        ):
+        if os.name == "nt" and ("\\program files" in resolved_lower or "\\windows\\" in resolved_lower):
             return False
         probe_dir = target
         while not probe_dir.exists() and probe_dir.parent != probe_dir:

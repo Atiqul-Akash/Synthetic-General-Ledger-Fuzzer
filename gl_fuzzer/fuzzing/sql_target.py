@@ -5,17 +5,17 @@ from __future__ import annotations
 import hashlib
 import sqlite3
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any
 
+from gl_fuzzer.fuzzing.target import ERPExecutionTarget, TargetExecutionResult, TargetStatus
 from gl_fuzzer.models.coa import ChartOfAccounts
 from gl_fuzzer.models.journal import JournalEntry
-from gl_fuzzer.fuzzing.target import ERPExecutionTarget, TargetExecutionResult, TargetStatus
 
 
 class RelationalLedgerTarget(ERPExecutionTarget):
     """Executes postings against an ACID-compliant relational SQL schema with foreign keys."""
 
-    def __init__(self, coa: Optional[ChartOfAccounts] = None):
+    def __init__(self, coa: ChartOfAccounts | None = None):
         self.coa = coa or ChartOfAccounts.create_default()
         self.conn = sqlite3.connect(":memory:", check_same_thread=False)
         self.conn.execute("PRAGMA foreign_keys = ON;")
@@ -71,7 +71,7 @@ class RelationalLedgerTarget(ERPExecutionTarget):
         self.conn.execute("DELETE FROM journal_entries;")
         self.conn.commit()
 
-    def get_health(self) -> Dict[str, Any]:
+    def get_health(self) -> dict[str, Any]:
         cur = self.conn.cursor()
         entries_cnt = cur.execute("SELECT COUNT(*) FROM journal_entries;").fetchone()[0]
         lines_cnt = cur.execute("SELECT COUNT(*) FROM line_items;").fetchone()[0]
@@ -158,7 +158,6 @@ class RelationalLedgerTarget(ERPExecutionTarget):
                         line.cost_center,
                     ),
                 )
-
 
             cur.execute(f"RELEASE SAVEPOINT {savepoint_name};")
             self.conn.commit()

@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import hashlib
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any
+
 import pyarrow as pa
 import pyarrow.parquet as pq
 
@@ -14,49 +15,51 @@ from gl_fuzzer.models.journal import JournalEntry, LineItem
 class ParquetGLExporter:
     """Exports GL transactions to standardized, partitioned or flat Parquet files."""
 
-    GL_SCHEMA = pa.schema([
-        ("entry_id", pa.string()),
-        ("batch_id", pa.string()),
-        ("company_code", pa.string()),
-        ("fiscal_year", pa.int32()),
-        ("fiscal_period", pa.int32()),
-        ("document_type", pa.string()),
-        ("document_number", pa.string()),
-        ("posting_date", pa.string()),
-        ("document_date", pa.string()),
-        ("entry_time", pa.string()),
-        ("created_at", pa.string()),
-        ("created_by", pa.string()),
-        ("reference", pa.string()),
-        ("header_text", pa.string()),
-        ("business_cycle", pa.string()),
-        ("line_id", pa.string()),
-        ("line_number", pa.int32()),
-        ("account_code", pa.string()),
-        ("account_name", pa.string()),
-        ("debit_credit", pa.string()),
-        ("amount", pa.decimal128(18, 2)),
-        ("currency", pa.string()),
-        ("amount_local", pa.decimal128(18, 2)),
-        ("currency_local", pa.string()),
-        ("amount_group", pa.decimal128(18, 2)),
-        ("currency_group", pa.string()),
-        ("posting_key", pa.string()),
-        ("cost_center", pa.string()),
-        ("profit_center", pa.string()),
-        ("segment", pa.string()),
-        ("vendor_id", pa.string()),
-        ("customer_id", pa.string()),
-        ("trading_partner", pa.string()),
-        ("clearing_doc", pa.string()),
-        ("line_text", pa.string()),
-        ("tax_code", pa.string()),
-        ("is_anomaly", pa.bool_()),
-        ("anomaly_ids", pa.string()),
-    ])
+    GL_SCHEMA = pa.schema(
+        [
+            ("entry_id", pa.string()),
+            ("batch_id", pa.string()),
+            ("company_code", pa.string()),
+            ("fiscal_year", pa.int32()),
+            ("fiscal_period", pa.int32()),
+            ("document_type", pa.string()),
+            ("document_number", pa.string()),
+            ("posting_date", pa.string()),
+            ("document_date", pa.string()),
+            ("entry_time", pa.string()),
+            ("created_at", pa.string()),
+            ("created_by", pa.string()),
+            ("reference", pa.string()),
+            ("header_text", pa.string()),
+            ("business_cycle", pa.string()),
+            ("line_id", pa.string()),
+            ("line_number", pa.int32()),
+            ("account_code", pa.string()),
+            ("account_name", pa.string()),
+            ("debit_credit", pa.string()),
+            ("amount", pa.decimal128(18, 2)),
+            ("currency", pa.string()),
+            ("amount_local", pa.decimal128(18, 2)),
+            ("currency_local", pa.string()),
+            ("amount_group", pa.decimal128(18, 2)),
+            ("currency_group", pa.string()),
+            ("posting_key", pa.string()),
+            ("cost_center", pa.string()),
+            ("profit_center", pa.string()),
+            ("segment", pa.string()),
+            ("vendor_id", pa.string()),
+            ("customer_id", pa.string()),
+            ("trading_partner", pa.string()),
+            ("clearing_doc", pa.string()),
+            ("line_text", pa.string()),
+            ("tax_code", pa.string()),
+            ("is_anomaly", pa.bool_()),
+            ("anomaly_ids", pa.string()),
+        ]
+    )
 
     @staticmethod
-    def to_gl_row(entry: JournalEntry, line: LineItem) -> Dict[str, Any]:
+    def to_gl_row(entry: JournalEntry, line: LineItem) -> dict[str, Any]:
         """Serializes a single (entry, line) pair matching GL_SCHEMA cleanly."""
         return {
             "entry_id": entry.entry_id,
@@ -100,19 +103,15 @@ class ParquetGLExporter:
         }
 
     @classmethod
-    def export(cls, entries: List[JournalEntry], output_path: str | Path) -> Tuple[Path, str]:
+    def export(cls, entries: list[JournalEntry], output_path: str | Path) -> tuple[Path, str]:
         """Flattens journal entries into tabular rows and writes a compressed Parquet file.
-        
+
         Returns a tuple of (written_path, sha256_hash).
         """
         out_path = Path(output_path)
         out_path.parent.mkdir(parents=True, exist_ok=True)
 
-        rows = [
-            cls.to_gl_row(entry, line)
-            for entry in entries
-            for line in entry.lines
-        ]
+        rows = [cls.to_gl_row(entry, line) for entry in entries for line in entry.lines]
 
         table = pa.Table.from_pylist(rows, schema=cls.GL_SCHEMA)
         pq.write_table(table, out_path, compression="snappy")

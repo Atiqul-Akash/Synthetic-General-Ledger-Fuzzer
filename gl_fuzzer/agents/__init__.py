@@ -1,22 +1,22 @@
 """Autonomous Generative LLM Social Engineering Fraud Agent Package."""
 
-from gl_fuzzer.agents.models import (
-    AgentPersona,
-    PersuasionTactic,
-    DialogueTurn,
-    SocialEngineeringThread,
-    LLMProviderType,
-    LLMConfig,
-)
 from gl_fuzzer.agents.engine import (
+    AuditorDeceptionAgent,
     BaseLLMProvider,
-    MockHeuristicProvider,
+    CollusiveVendorAgent,
+    ExecutivePretextAgent,
     ExternalAPIProvider,
     HeuristicGenerativeEngine,
-    ExecutivePretextAgent,
-    CollusiveVendorAgent,
-    AuditorDeceptionAgent,
+    MockHeuristicProvider,
     MultiTurnDialogueSimulator,
+)
+from gl_fuzzer.agents.models import (
+    AgentPersona,
+    DialogueTurn,
+    LLMConfig,
+    LLMProviderType,
+    PersuasionTactic,
+    SocialEngineeringThread,
 )
 
 __all__ = [

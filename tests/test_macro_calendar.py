@@ -1,6 +1,7 @@
 """Unit tests for Macro-Economic Calendar and Seasonality Modulator."""
 
 from datetime import date
+
 import numpy as np
 import pytest
 
@@ -13,7 +14,7 @@ def test_macro_calendar_initialization():
 
     assert len(mod.all_dates) == 365
     assert len(mod.business_dates) == 261  # 261 business days in 2026
-    assert len(mod.weekend_dates) == 104   # 104 weekend days in 2026
+    assert len(mod.weekend_dates) == 104  # 104 weekend days in 2026
 
     assert abs(float(np.sum(mod.daily_probs)) - 1.0) < 1e-6
     assert abs(float(np.sum(mod.biz_probs)) - 1.0) < 1e-6

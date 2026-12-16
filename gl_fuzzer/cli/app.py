@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from rich.console import Console
 import typer
+from rich.console import Console
 
 app = typer.Typer(
     help="Synthetic General Ledger Fuzzer & Calibrated Anomaly Engine | Made with <3 by Atiqul-Akash (GitHub: Atiqul-Akash)"

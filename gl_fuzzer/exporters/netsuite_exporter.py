@@ -6,7 +6,6 @@ import csv
 import hashlib
 import json
 from pathlib import Path
-from typing import Dict, List, Tuple
 
 from gl_fuzzer.models.journal import DebitCredit, JournalEntry
 
@@ -15,18 +14,29 @@ class NetSuiteExporter:
     """Exports GL transactions formatted for Oracle NetSuite (SuiteTalk REST and CSV Import)."""
 
     CSV_FIELDS = [
-        "ExternalId", "TranDate", "PostingPeriod", "Subsidiary",
-        "Currency", "Memo", "LineId", "Account", "Debit", "Credit",
-        "Department", "Class", "Location", "Entity"
+        "ExternalId",
+        "TranDate",
+        "PostingPeriod",
+        "Subsidiary",
+        "Currency",
+        "Memo",
+        "LineId",
+        "Account",
+        "Debit",
+        "Credit",
+        "Department",
+        "Class",
+        "Location",
+        "Entity",
     ]
 
     @classmethod
     def export(
         cls,
-        entries: List[JournalEntry],
+        entries: list[JournalEntry],
         output_dir: str | Path,
         prefix: str = "NETSUITE",
-    ) -> Dict[str, Tuple[Path, str]]:
+    ) -> dict[str, tuple[Path, str]]:
         out_dir = Path(output_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -54,7 +64,9 @@ class NetSuiteExporter:
                             "department": {"id": line.cost_center or "DEP_10"},
                             "class": {"id": "CLS_CORE"},
                             "location": {"id": "LOC_HQ"},
-                            "entity": {"id": line.vendor_id or line.customer_id} if (line.vendor_id or line.customer_id) else None,
+                            "entity": {"id": line.vendor_id or line.customer_id}
+                            if (line.vendor_id or line.customer_id)
+                            else None,
                         }
                         for line in entry.lines
                     ]
@@ -78,30 +90,31 @@ class NetSuiteExporter:
                 # MM/DD/YYYY format required for NetSuite CSV import
                 try:
                     from datetime import datetime as _dt
-                    formatted_date = _dt.strptime(
-                        str(entry.posting_date)[:10], "%Y-%m-%d"
-                    ).strftime("%m/%d/%Y")
+
+                    formatted_date = _dt.strptime(str(entry.posting_date)[:10], "%Y-%m-%d").strftime("%m/%d/%Y")
                 except (ValueError, TypeError):
                     # Last-resort: emit raw value; NetSuite will reject on import
                     formatted_date = str(entry.posting_date)
 
                 for line in entry.lines:
-                    writer.writerow({
-                        "ExternalId": f"NS-JE-{entry.document_number}",
-                        "TranDate": formatted_date,
-                        "PostingPeriod": f"Period {entry.fiscal_period} {entry.fiscal_year}",
-                        "Subsidiary": entry.company_code,
-                        "Currency": line.currency,
-                        "Memo": entry.header_text or line.line_text,
-                        "LineId": line.line_number,
-                        "Account": line.account_code,
-                        "Debit": f"{line.amount:.2f}" if line.debit_credit == DebitCredit.DEBIT else "",
-                        "Credit": f"{line.amount:.2f}" if line.debit_credit == DebitCredit.CREDIT else "",
-                        "Department": line.cost_center or "DEP_10",
-                        "Class": "CLS_CORE",
-                        "Location": "LOC_HQ",
-                        "Entity": line.vendor_id or line.customer_id or "",
-                    })
+                    writer.writerow(
+                        {
+                            "ExternalId": f"NS-JE-{entry.document_number}",
+                            "TranDate": formatted_date,
+                            "PostingPeriod": f"Period {entry.fiscal_period} {entry.fiscal_year}",
+                            "Subsidiary": entry.company_code,
+                            "Currency": line.currency,
+                            "Memo": entry.header_text or line.line_text,
+                            "LineId": line.line_number,
+                            "Account": line.account_code,
+                            "Debit": f"{line.amount:.2f}" if line.debit_credit == DebitCredit.DEBIT else "",
+                            "Credit": f"{line.amount:.2f}" if line.debit_credit == DebitCredit.CREDIT else "",
+                            "Department": line.cost_center or "DEP_10",
+                            "Class": "CLS_CORE",
+                            "Location": "LOC_HQ",
+                            "Entity": line.vendor_id or line.customer_id or "",
+                        }
+                    )
 
         with open(csv_path, "rb") as f:
             csv_hash = hashlib.sha256(f.read()).hexdigest()

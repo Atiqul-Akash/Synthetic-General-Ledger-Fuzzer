@@ -1,6 +1,7 @@
 """Desktop GUI ExportTabMixin."""
 
 from __future__ import annotations
+
 """Enterprise General Ledger Fuzzer - Native Desktop GUI (Tkinter/ttk).
 
 Provides a modern, zero-confusion desktop interface for synthesizing GL batches,
@@ -9,22 +10,11 @@ running SOX-404 forensic audit tests, and exporting ERP-ready datasets.
 """
 
 
-from decimal import Decimal
-import json
 import os
-from pathlib import Path
-import random
 import subprocess
 import sys
-import threading
 import tkinter as tk
-from tkinter import ttk, messagebox, filedialog
-from typing import Any, Dict, List, Optional
-
-from gl_fuzzer.paths import get_app_data_dir
-from gl_fuzzer.web_gui import GLAppState
-
-
+from tkinter import ttk
 
 
 class ExportTabMixin:
@@ -32,10 +22,14 @@ class ExportTabMixin:
         top_box = ttk.Frame(self.tab_export)
         top_box.pack(fill=tk.X, pady=(0, 10))
 
-        ttk.Button(top_box, text="📂 Open Output Folder in Explorer", command=self._open_output_folder).pack(side=tk.LEFT)
+        ttk.Button(top_box, text="📂 Open Output Folder in Explorer", command=self._open_output_folder).pack(
+            side=tk.LEFT
+        )
         ttk.Button(top_box, text="🔄 Refresh Files", command=self._refresh_export_table).pack(side=tk.LEFT, padx=8)
 
-        self.lbl_export_path = ttk.Label(top_box, text=f"Output Path: {self.state.output_dir.resolve()}", style="Muted.TLabel")
+        self.lbl_export_path = ttk.Label(
+            top_box, text=f"Output Path: {self.state.output_dir.resolve()}", style="Muted.TLabel"
+        )
         self.lbl_export_path.pack(side=tk.RIGHT)
 
         # Export Files Table
@@ -86,9 +80,13 @@ class ExportTabMixin:
         for fname, path in self.state.exported_files.items():
             if path.exists():
                 size_bytes = path.stat().st_size
-                size_str = f"{size_bytes / 1024:.1f} KB" if size_bytes < 1024 * 1024 else f"{size_bytes / (1024 * 1024):.2f} MB"
+                size_str = (
+                    f"{size_bytes / 1024:.1f} KB"
+                    if size_bytes < 1024 * 1024
+                    else f"{size_bytes / (1024 * 1024):.2f} MB"
+                )
                 desc = descriptions.get(fname, "Data Export")
-                
+
                 # Check SHA256 if manifest or parquet
                 hash_snippet = "--"
                 if self.state.manifest and self.state.manifest.dataset_sha256 and fname.endswith(".parquet"):

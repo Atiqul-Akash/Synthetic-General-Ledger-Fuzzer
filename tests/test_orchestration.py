@@ -1,17 +1,16 @@
 """Tests for Turnkey Infrastructure Orchestration and Mock SAP Gateway."""
 
 import json
-from pathlib import Path
-import subprocess
+import socketserver
 import threading
 import time
 import urllib.request
-import pytest
+from pathlib import Path
+
 from typer.testing import CliRunner
 
+from docker.mock_sap_service import SAPODataHandler
 from gl_fuzzer.cli import app
-from docker.mock_sap_service import SAPODataHandler, run_server
-import socketserver
 
 
 def test_docker_compose_syntax_and_services():
@@ -43,7 +42,9 @@ def test_mock_sap_service_endpoints():
             assert data["service"] == "SAP_S4HANA_ODATA_GATEWAY_MOCK"
 
         # 2. CSRF Token & GET entities
-        req = urllib.request.Request(f"http://localhost:{test_port}/sap/opu/odata4/sap/api_journalentrycreaterequest/srvd_a2x/sap/journalentrycreaterequest/0001/")
+        req = urllib.request.Request(
+            f"http://localhost:{test_port}/sap/opu/odata4/sap/api_journalentrycreaterequest/srvd_a2x/sap/journalentrycreaterequest/0001/"
+        )
         req.add_header("x-csrf-token", "fetch")
         with urllib.request.urlopen(req) as resp:
             csrf = resp.headers.get("x-csrf-token")
@@ -57,7 +58,7 @@ def test_mock_sap_service_endpoints():
         post_req = urllib.request.Request(
             f"http://localhost:{test_port}/sap/opu/odata4/sap/api_journalentrycreaterequest/srvd_a2x/sap/journalentrycreaterequest/0001/",
             data=post_data,
-            headers={"Content-Type": "application/json"}
+            headers={"Content-Type": "application/json"},
         )
         with urllib.request.urlopen(post_req) as resp:
             assert resp.status == 201

@@ -1,19 +1,12 @@
 """Test suite for Treasury subledger, debt facilities, EIR amortization, and covenants."""
 
 from decimal import Decimal
-import pytest
 
 from gl_fuzzer.subledgers.treasury import (
-    BenchmarkRate,
-    CorporateBond,
-    CouponType,
     CovenantSuppressionMutator,
-    DebtFacility,
     DebtRolloverConcealment,
     FacilityType,
     HedgeIneffectivenessConcealment,
-    InterestRateSwap,
-    Seniority,
     TreasurySubledger,
 )
 

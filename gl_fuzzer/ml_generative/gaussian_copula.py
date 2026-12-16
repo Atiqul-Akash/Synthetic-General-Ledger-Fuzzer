@@ -3,33 +3,33 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from decimal import Decimal, ROUND_HALF_UP
-from typing import Any, Dict, List, Optional, Tuple
-import uuid
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
+
 import numpy as np
 from scipy import stats
 
 from gl_fuzzer.models.coa import ChartOfAccounts
-from gl_fuzzer.models.journal import Batch, DebitCredit, DocumentType, JournalEntry, LineItem
+from gl_fuzzer.models.journal import DebitCredit, DocumentType, JournalEntry, LineItem
 
 
 class GaussianCopulaSynthesizer:
     """Generative tabular synthesizer modeling non-linear joint dependency structures via Gaussian Copula."""
 
-    def __init__(self, seed: Optional[int] = 42):
+    def __init__(self, seed: int | None = 42):
         self.seed = seed
         self.rng = np.random.default_rng(seed)
-        self.feature_names: List[str] = ["amount", "line_count", "day_of_month"]
-        self.marginal_data: Dict[str, np.ndarray] = {}
-        self.cov_matrix: Optional[np.ndarray] = None
+        self.feature_names: list[str] = ["amount", "line_count", "day_of_month"]
+        self.marginal_data: dict[str, np.ndarray] = {}
+        self.cov_matrix: np.ndarray | None = None
         self.is_fitted: bool = False
-        self.categories: Dict[str, List[str]] = {
+        self.categories: dict[str, list[str]] = {
             "business_cycle": ["P2P", "O2C", "R2R"],
             "currency": ["USD", "EUR", "GBP"],
         }
-        self.cat_probs: Dict[str, np.ndarray] = {}
+        self.cat_probs: dict[str, np.ndarray] = {}
 
-    def fit(self, entries: List[JournalEntry]) -> GaussianCopulaSynthesizer:
+    def fit(self, entries: list[JournalEntry]) -> GaussianCopulaSynthesizer:
         """Fits empirical marginal distributions and normal correlation matrix from baseline entries."""
         if not entries:
             # Generate default baseline observations if empty
@@ -40,7 +40,7 @@ class GaussianCopulaSynthesizer:
             amounts = []
             line_counts = []
             days = []
-            cycle_counts: Dict[str, int] = {c: 0 for c in self.categories["business_cycle"]}
+            cycle_counts: dict[str, int] = {c: 0 for c in self.categories["business_cycle"]}
 
             for entry in entries:
                 amounts.append(float(entry.total_debits))
@@ -60,7 +60,9 @@ class GaussianCopulaSynthesizer:
 
             # Fit categorical probabilities
             total_cyc = sum(cycle_counts.values()) or 1
-            self.cat_probs["business_cycle"] = np.array([cycle_counts[c] / total_cyc for c in self.categories["business_cycle"]])
+            self.cat_probs["business_cycle"] = np.array(
+                [cycle_counts[c] / total_cyc for c in self.categories["business_cycle"]]
+            )
 
         self.marginal_data["amount"] = np.sort(amounts)
         self.marginal_data["line_count"] = np.sort(line_counts)
@@ -89,7 +91,9 @@ class GaussianCopulaSynthesizer:
         self.is_fitted = True
         return self
 
-    def sample(self, count: int = 100, perturb_latent: bool = False, perturbation_scale: float = 2.5) -> List[Dict[str, Any]]:
+    def sample(
+        self, count: int = 100, perturb_latent: bool = False, perturbation_scale: float = 2.5
+    ) -> list[dict[str, Any]]:
         """Samples synthetic feature tuples from the fitted Gaussian Copula."""
         if not self.is_fitted:
             self.fit([])
@@ -108,7 +112,7 @@ class GaussianCopulaSynthesizer:
         # Clip to prevent out-of-range indexing
         u_samples = np.clip(u_samples, 1e-5, 1.0 - 1e-5)
 
-        records: List[Dict[str, Any]] = []
+        records: list[dict[str, Any]] = []
         for row in range(count):
             item = {}
             for col_idx, col_name in enumerate(self.feature_names):
@@ -135,14 +139,14 @@ class GaussianCopulaSynthesizer:
         count: int = 100,
         perturb_latent: bool = False,
         perturbation_scale: float = 2.5,
-        coa: Optional[ChartOfAccounts] = None,
+        coa: ChartOfAccounts | None = None,
         company_code: str = "1000",
-    ) -> List[JournalEntry]:
+    ) -> list[JournalEntry]:
         """Synthesizes balanced double-entry vouchers from copula samples."""
         coa = coa or ChartOfAccounts.create_default()
         samples = self.sample(count=count, perturb_latent=perturb_latent, perturbation_scale=perturbation_scale)
 
-        entries: List[JournalEntry] = []
+        entries: list[JournalEntry] = []
         now_utc = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
         # Map cycles to typical accounts
@@ -160,18 +164,18 @@ class GaussianCopulaSynthesizer:
 
             dr_acc, dr_name, cr_acc, cr_name = cycle_account_map.get(cyc, cycle_account_map["R2R"])
             doc_date = f"2026-09-{day:02d}"
-            entry_id = f"DOC_COPULA_{i+1:06d}"
+            entry_id = f"DOC_COPULA_{i + 1:06d}"
 
             entry = JournalEntry(
                 entry_id=entry_id,
                 batch_id=f"BATCH_COPULA_{20260900 + day}",
                 company_code=company_code,
                 document_type=DocumentType.SA,
-                document_number=f"CP{i+1:08d}",
+                document_number=f"CP{i + 1:08d}",
                 posting_date=doc_date,
                 document_date=doc_date,
                 created_at=now_utc,
-                header_text=f"Copula Synthesized Voucher #{i+1}",
+                header_text=f"Copula Synthesized Voucher #{i + 1}",
                 business_cycle=cyc,
                 is_anomaly=is_anom,
                 anomaly_ids=["ANOM_LATENT_MANIFOLD_PERTURBATION"] if is_anom else [],
