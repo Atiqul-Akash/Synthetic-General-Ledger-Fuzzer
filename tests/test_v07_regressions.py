@@ -75,7 +75,7 @@ import bootstrap
 
 
 def test_version_v070():
-    assert gl_fuzzer.__version__ == "0.9.0"
+    assert gl_fuzzer.__version__ == "0.9.1"
 
 
 def test_default_coa_has_revaluation_and_qty_variance_accounts():

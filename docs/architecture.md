@@ -12,7 +12,7 @@
 
 | Module | Status | Notes |
 |---|---|---|
-| Core GL Engine (`P2P`, `O2C`, `R2R`), COA, Invariants | Production-Ready | Zero-sum double-entry verified across 13 ISO currencies |
+| Core GL Engine (`P2P`, `O2C`, `R2R`), COA, Invariants | Production-Ready | Zero-sum double-entry verified across 14 ISO currencies |
 | Exporters (`Parquet`, `CSV`, `ACDOCA`, `BSEG`) | Production-Ready | `pa.decimal128(18, 2)` precision |
 | Subledgers (`Inventory`, `3-Way Match`, `Fixed Assets`, `Treasury`, `FX`) | Production-Ready | Stateful lot/component/covenant tracking |
 | Tax Localization (`US`, `EU`, `UK`, `IN_GST`, `WHT`) | Production-Ready | Multi-line & 3-currency triad reconciliation |

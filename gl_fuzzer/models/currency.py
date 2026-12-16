@@ -25,6 +25,7 @@ class Currency(str, Enum):
     MXN = "MXN"
     SGD = "SGD"
     AED = "AED"
+    BDT = "BDT"
 
 
 class ExchangeRateProvider:
@@ -45,6 +46,7 @@ class ExchangeRateProvider:
         Currency.MXN: 0.0520,
         Currency.SGD: 0.7450,
         Currency.AED: 0.2723,
+        Currency.BDT: 0.0083,
     }
 
     def __init__(self, seed: Optional[int] = 42, year: int = 2026, years: Optional[List[int]] = None):

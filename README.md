@@ -21,7 +21,7 @@
 
 ## Why Synthetic General Ledger Fuzzer?
 
-Real-world general ledger datasets are locked behind strict privacy, SOX, and GDPR boundaries. **Synthetic General Ledger Fuzzer** generates mathematically balanced, double-entry general ledger feeds across **13 ISO currencies**, multi-jurisdictional tax regimes, and stateful subledgers—while injecting calibrated forensic fraud patterns (smurfing, round-tripping, ghost entries, Benford skew) or intentionally breaking invariants to stress-test ERP and SQL targets.
+Real-world general ledger datasets are locked behind strict privacy, SOX, and GDPR boundaries. **Synthetic General Ledger Fuzzer** generates mathematically balanced, double-entry general ledger feeds across **14 ISO currencies**, multi-jurisdictional tax regimes, and stateful subledgers—while injecting calibrated forensic fraud patterns (smurfing, round-tripping, ghost entries, Benford skew) or intentionally breaking invariants to stress-test ERP and SQL targets.
 
 ---
 
@@ -90,7 +90,7 @@ Inspectable sample artifacts are included in [`samples/`](samples/):
 
 | Module | Maturity | Notes |
 |---|---|---|
-| Core GL Engine (`P2P`, `O2C`, `R2R`), COA, Invariants | **Production-Ready** | Zero-sum double-entry verified across 13 ISO currencies |
+| Core GL Engine (`P2P`, `O2C`, `R2R`), COA, Invariants | **Production-Ready** | Zero-sum double-entry verified across 14 ISO currencies |
 | Exporters (`Parquet`, `CSV`, `ACDOCA`, `BSEG`) | **Production-Ready** | `pa.decimal128(18, 2)` precision |
 | Subledgers (`Inventory`, `3-Way Match`, `Assets`, `Treasury`, `FX`) | **Production-Ready** | Stateful lot, component, covenant & FX tracking |
 | Tax Localization (`US`, `EU`, `UK`, `IN_GST`, `WHT`) | **Production-Ready** | Multi-line & 3-currency triad reconciliation |
