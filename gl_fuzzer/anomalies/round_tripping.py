@@ -46,7 +46,7 @@ class CircularRoundTrippingMutator(BaseAnomalyMutator):
             return records
 
         for _ in range(num_cycles):
-            anomaly_id = f"ANOM_ROUNDTRIP_{uuid.uuid4().hex[:8].upper()}"
+            anomaly_id = f"ANOM_ROUNDTRIP_{f"{int(context.rng.integers(0, 0xFFFFFFFF)):08X}"}"
             amount_raw = float(context.rng.uniform(100000.0, 2500000.0))
             amount = Decimal(f"{amount_raw:.2f}")
 
@@ -71,7 +71,7 @@ class CircularRoundTrippingMutator(BaseAnomalyMutator):
                 p_time_str = hop_dt.time().strftime("%H:%M:%S")
 
                 # Sender entity records: DR Intercompany Due From (12000), CR Cash (10100)
-                sender_entry_id = f"DOC_IC_SEND_{uuid.uuid4().hex[:8].upper()}"
+                sender_entry_id = f"DOC_IC_SEND_{f"{int(context.rng.integers(0, 0xFFFFFFFF)):08X}"}"
                 s_l1 = f"{sender_entry_id}-001"
                 s_l2 = f"{sender_entry_id}-002"
                 cycle_entry_ids.append(sender_entry_id)
@@ -124,7 +124,7 @@ class CircularRoundTrippingMutator(BaseAnomalyMutator):
                 )
 
                 # Receiver entity records: DR Cash (10100), CR Intercompany Due To (23000)
-                recv_entry_id = f"DOC_IC_RECV_{uuid.uuid4().hex[:8].upper()}"
+                recv_entry_id = f"DOC_IC_RECV_{f"{int(context.rng.integers(0, 0xFFFFFFFF)):08X}"}"
                 r_l1 = f"{recv_entry_id}-001"
                 r_l2 = f"{recv_entry_id}-002"
                 cycle_entry_ids.append(recv_entry_id)

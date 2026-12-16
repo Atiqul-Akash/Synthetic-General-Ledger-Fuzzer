@@ -1,0 +1,16 @@
+{
+  "manifest_version": "1.0.0",
+  "dataset_id": "BATCH_B2420D55",
+  "generated_at": "2026-01-01T00:00:00Z",
+  "seed": null,
+  "total_batches": 0,
+  "total_entries": 27,
+  "total_lines": 0,
+  "clean_entries_count": 0,
+  "anomalous_entries_count": 0,
+  "anomaly_rate": 0.0,
+  "anomaly_breakdown": {},
+  "anomalies": [],
+  "dataset_sha256": "",
+  "manifest_sha256": "5638596748cbb95a49ff7cca4c5d069bad81fd4070424691b973dbc74dd60066"
+}

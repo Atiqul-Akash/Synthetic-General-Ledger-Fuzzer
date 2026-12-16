@@ -67,7 +67,7 @@ class P2PCycleGenerator:
         gr_date = self.calendar.random_business_date()
         gr_time = self.calendar.normal_business_time()
         gr_dt = f"{gr_date.isoformat()}T{gr_time.isoformat()}Z"
-        gr_id = f"DOC_GR_{uuid.uuid4().hex[:8].upper()}"
+        gr_id = f"DOC_GR_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
 
         gr_lines = [
             LineItem(
@@ -119,7 +119,7 @@ class P2PCycleGenerator:
         ir_date = self.calendar.snap_to_weekday(ir_date)
         ir_time = self.calendar.normal_business_time()
         ir_dt = f"{ir_date.isoformat()}T{ir_time.isoformat()}Z"
-        ir_id = f"DOC_IR_{uuid.uuid4().hex[:8].upper()}"
+        ir_id = f"DOC_IR_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
         inv_ref = f"INV-{self.rng.integers(100000, 999999)}"
 
         ir_lines = [
@@ -178,7 +178,7 @@ class P2PCycleGenerator:
         pay_date = self.calendar.snap_to_weekday(raw_pay_date)
         pay_time = self.calendar.normal_business_time()
         pay_dt = f"{pay_date.isoformat()}T{pay_time.isoformat()}Z"
-        pay_id = f"DOC_PAY_{uuid.uuid4().hex[:8].upper()}"
+        pay_id = f"DOC_PAY_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
 
         pay_lines = [
             LineItem(
@@ -264,7 +264,7 @@ class P2PCycleGenerator:
                     year, month = 2026, 1
 
         p_time_str = posting_time if posting_time is not None else self.calendar.normal_business_time().isoformat()
-        entry_id = f"DOC_AP_{uuid.uuid4().hex[:8].upper()}"
+        entry_id = f"DOC_AP_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
 
         expense_accounts = ["62000", "62100", "63000", "64000", "66000", "69000"]
         exp_acc = str(self.rng.choice(expense_accounts))
@@ -331,7 +331,7 @@ class P2PCycleGenerator:
         else:
             amount = invoice_entry.total_debits
             vendor = invoice_entry.lines[0].vendor_id or str(self.rng.choice(self.vendors))
-        pay_id = f"DOC_PAY_{uuid.uuid4().hex[:8].upper()}"
+        pay_id = f"DOC_PAY_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
 
         try:
             inv_date = date.fromisoformat(invoice_entry.posting_date)

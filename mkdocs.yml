@@ -1,0 +1,17 @@
+site_name: Synthetic General Ledger Fuzzer
+site_description: Enterprise-Grade Synthetic General Ledger (GL) Fuzzer & Calibrated Anomaly Engine
+repo_url: https://github.com/Atiqul-Akash/Synthetic-General-Ledger-Fuzzer
+repo_name: Atiqul-Akash/Synthetic-General-Ledger-Fuzzer
+
+theme:
+  name: material
+  palette:
+    - scheme: slate
+      primary: indigo
+      accent: teal
+
+nav:
+  - Home: index.md
+  - Python SDK: sdk.md
+  - CLI Reference: cli.md
+  - Architecture: architecture.md

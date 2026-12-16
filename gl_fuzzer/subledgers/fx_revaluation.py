@@ -168,7 +168,7 @@ class ForeignCurrencyValuationEngine:
         if not active_results:
             return None
 
-        entry_id = f"DOC_FCV_{uuid.uuid4().hex[:8].upper()}"
+        entry_id = f"DOC_FCV_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
         lines: List[LineItem] = []
         line_num = 1
 
@@ -321,7 +321,7 @@ class ForeignCurrencyValuationEngine:
         else:
             rev_date = date(orig_date.year, orig_date.month + 1, 1)
 
-        rev_id = f"DOC_FCV_REV_{uuid.uuid4().hex[:8].upper()}"
+        rev_id = f"DOC_FCV_REV_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
         rev_lines: List[LineItem] = []
 
         for line in valuation_entry.lines:

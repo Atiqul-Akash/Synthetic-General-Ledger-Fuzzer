@@ -1,5 +1,19 @@
-FROM python:3.11-slim
+# syntax=docker/dockerfile:1
+FROM python:3.12-slim AS runtime
+
+RUN groupadd --gid 10001 fuzzer \
+    && useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin fuzzer
+
 WORKDIR /app
-COPY docker/mock_sap_service.py .
-EXPOSE 8000
-CMD ["python", "mock_sap_service.py", "8000"]
+COPY docker/mock_sap_service.py /app/mock_sap_service.py
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
+
+USER fuzzer
+EXPOSE 8080
+
+HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/sap/opu/odata4/sap/API_JOURNALENTRY_SRV/srvd_a2x/sap/journalentry/0001/', timeout=2).read()"]
+
+CMD ["python", "/app/mock_sap_service.py"]

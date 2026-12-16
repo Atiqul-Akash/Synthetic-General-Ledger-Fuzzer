@@ -54,7 +54,7 @@ class BenfordSkewMutator(BaseAnomalyMutator):
         )
 
         for entry in selected_entries:
-            anomaly_id = f"ANOM_BENFORD_{uuid.uuid4().hex[:8].upper()}"
+            anomaly_id = f"ANOM_BENFORD_{f"{int(context.rng.integers(0, 0xFFFFFFFF)):08X}"}"
 
             if self.distortion_mode == "spike_789":
                 target_digit = BenfordDistribution.sample_skewed_first_digit(context.rng, bias_digits=(7, 8, 9))

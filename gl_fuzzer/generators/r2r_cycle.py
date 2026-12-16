@@ -31,7 +31,7 @@ class R2RCycleGenerator:
         """Monthly fixed asset depreciation run."""
         close_date = self.calendar.random_month_end_date()
         close_time = self.calendar.normal_business_time()
-        entry_id = f"DOC_DEP_{uuid.uuid4().hex[:8].upper()}"
+        entry_id = f"DOC_DEP_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
         amount = self.amount_gen.generate()
 
         lines = [
@@ -82,7 +82,7 @@ class R2RCycleGenerator:
         """Bi-weekly or monthly payroll allocation entry (balanced 4-leg entry)."""
         p_date = self.calendar.random_business_date()
         p_time = self.calendar.normal_business_time()
-        entry_id = f"DOC_PAYROLL_{uuid.uuid4().hex[:8].upper()}"
+        entry_id = f"DOC_PAYROLL_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
 
         gross_salaries = self.amount_gen.generate()
         employer_tax_rate = Decimal("0.0765")  # 7.65% FICA/Medicare
@@ -169,7 +169,7 @@ class R2RCycleGenerator:
         """Month-end operating expense accrual voucher."""
         close_date = self.calendar.random_month_end_date()
         close_time = self.calendar.normal_business_time()
-        entry_id = f"DOC_ACCR_{uuid.uuid4().hex[:8].upper()}"
+        entry_id = f"DOC_ACCR_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
         amount = self.amount_gen.generate()
 
         lines = [

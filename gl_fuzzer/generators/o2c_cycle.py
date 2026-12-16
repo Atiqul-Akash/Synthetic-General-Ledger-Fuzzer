@@ -70,7 +70,7 @@ class O2CCycleGenerator:
         gi_date = self.calendar.random_business_date()
         gi_time = self.calendar.normal_business_time()
         gi_dt = f"{gi_date.isoformat()}T{gi_time.isoformat()}Z"
-        gi_id = f"DOC_GI_{uuid.uuid4().hex[:8].upper()}"
+        gi_id = f"DOC_GI_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
 
         gi_lines = [
             LineItem(
@@ -121,7 +121,7 @@ class O2CCycleGenerator:
         bill_date = self.calendar.snap_to_weekday(bill_date)
         bill_time = self.calendar.normal_business_time()
         bill_dt = f"{bill_date.isoformat()}T{bill_time.isoformat()}Z"
-        bill_id = f"DOC_BILL_{uuid.uuid4().hex[:8].upper()}"
+        bill_id = f"DOC_BILL_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
 
         tax_rate = Decimal("0.06")
         tax_amount = (revenue_amount * tax_rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
@@ -196,7 +196,7 @@ class O2CCycleGenerator:
         pay_date = self.calendar.snap_to_weekday(raw_pay_date)
         pay_time = self.calendar.normal_business_time()
         pay_dt = f"{pay_date.isoformat()}T{pay_time.isoformat()}Z"
-        pay_id = f"DOC_CR_{uuid.uuid4().hex[:8].upper()}"
+        pay_id = f"DOC_CR_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
 
         pay_lines = [
             LineItem(
@@ -283,7 +283,7 @@ class O2CCycleGenerator:
                     year, month = 2026, 1
 
         p_time_str = posting_time if posting_time is not None else self.calendar.normal_business_time().isoformat()
-        entry_id = f"DOC_AR_{uuid.uuid4().hex[:8].upper()}"
+        entry_id = f"DOC_AR_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
 
         revenue_accounts = ["40000", "41000"]
         rev_acc = str(self.rng.choice(revenue_accounts))
@@ -354,7 +354,7 @@ class O2CCycleGenerator:
             customer = billing_entry.lines[0].customer_id or str(self.rng.choice(self.customers))
             profit_center = str(self.rng.choice(self.profit_centers))
 
-        pay_id = f"DOC_CR_{uuid.uuid4().hex[:8].upper()}"
+        pay_id = f"DOC_CR_{f"{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"}"
 
         try:
             bill_date = date.fromisoformat(billing_entry.posting_date)

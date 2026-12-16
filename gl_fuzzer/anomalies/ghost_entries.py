@@ -48,7 +48,7 @@ class GhostEntriesMutator(BaseAnomalyMutator):
         company_code = batch.entries[0].company_code if batch.entries else "1000"
 
         for _ in range(num_entries):
-            anomaly_id = f"ANOM_GHOST_{uuid.uuid4().hex[:8].upper()}"
+            anomaly_id = f"ANOM_GHOST_{f"{int(context.rng.integers(0, 0xFFFFFFFF)):08X}"}"
             ghost_user = str(context.rng.choice(self.ghost_users))
             is_weekend = bool(context.rng.random() < 0.60)
             is_deep_night = True  # strictly off-hours
@@ -60,7 +60,7 @@ class GhostEntriesMutator(BaseAnomalyMutator):
             raw_amt = float(context.rng.uniform(15000.0, 350000.0))
             amt = Decimal(f"{raw_amt:.2f}")
 
-            entry_id = f"DOC_GHOST_{uuid.uuid4().hex[:8].upper()}"
+            entry_id = f"DOC_GHOST_{f"{int(context.rng.integers(0, 0xFFFFFFFF)):08X}"}"
             line1_id = f"{entry_id}-001"
             line2_id = f"{entry_id}-002"
 

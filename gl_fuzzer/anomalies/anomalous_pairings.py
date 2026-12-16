@@ -72,7 +72,7 @@ class AnomalousPairingsMutator(BaseAnomalyMutator):
         company_code = batch.entries[0].company_code if batch.entries else "1000"
 
         for _ in range(num_pairings):
-            anomaly_id = f"ANOM_PAIRING_{uuid.uuid4().hex[:8].upper()}"
+            anomaly_id = f"ANOM_PAIRING_{f"{int(context.rng.integers(0, 0xFFFFFFFF)):08X}"}"
             scenario = context.rng.choice(self.PAIRING_SCENARIOS)
 
             raw_amt = float(context.rng.uniform(5000.0, 150000.0))
@@ -83,7 +83,7 @@ class AnomalousPairingsMutator(BaseAnomalyMutator):
             p_date_str = p_date.isoformat()
             p_time_str = p_time.strftime("%H:%M:%S")
 
-            entry_id = f"DOC_PAIR_{uuid.uuid4().hex[:8].upper()}"
+            entry_id = f"DOC_PAIR_{f"{int(context.rng.integers(0, 0xFFFFFFFF)):08X}"}"
             line1_id = f"{entry_id}-001"
             line2_id = f"{entry_id}-002"
 

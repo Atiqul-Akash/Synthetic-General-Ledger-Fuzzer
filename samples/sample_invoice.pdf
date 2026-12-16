@@ -1,0 +1,81 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 6 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>
+endobj
+6 0 obj
+<< /Length 1066 >>
+stream
+BT
+/F1 18 Tf
+50 740 Td
+(ACME INDUSTRIAL GMBH) Tj
+/F2 9 Tf
+0 -16 Td
+(Tax ID / EIN: DE123456789) Tj
+0 -12 Td
+(Bank Wire Routing: DEUTDEFF | Account: DE89370400440532013000) Tj
+/F1 14 Tf
+340 28 Td
+(COMMERCIAL INVOICE) Tj
+/F2 10 Tf
+0 -16 Td
+(Invoice Number: INV-2026-00042) Tj
+0 -14 Td
+(Invoice Date: 2026-03-15) Tj
+0 -14 Td
+(Payment Terms: Net 30 Days) Tj
+/F1 11 Tf
+-340 -40 Td
+(BILLED TO:) Tj
+/F2 10 Tf
+0 -14 Td
+(Global Manufacturing Corp) Tj
+/F1 10 Tf
+0 -30 Td
+(#   Description                                      Qty    Unit Price        Total) Tj
+/F2 9 Tf
+0 -6 Td
+(--------------------------------------------------------------------------------------------------) Tj
+0 -10 Td
+(--------------------------------------------------------------------------------------------------) Tj
+/F2 10 Tf
+240 -18 Td
+(Subtotal:        EUR 1000.00) Tj
+0 -14 Td
+(Sales Tax:        EUR 190.00) Tj
+/F1 12 Tf
+0 -18 Td
+(TOTAL DUE:       EUR 1190.00 EUR) Tj
+/F2 8 Tf
+-240 -50 Td
+(Please remit payment according to wire instructions above. Electronic processing standard RFC-4180.) Tj
+ET
+endstream
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000194 00000 n 
+0000000262 00000 n 
+0000000398 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+1516
+%%EOF

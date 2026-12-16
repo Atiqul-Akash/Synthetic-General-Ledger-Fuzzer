@@ -46,7 +46,7 @@ class SmurfingMutator(BaseAnomalyMutator):
         target_vendors = ["VEND_CORRUPT_701", "VEND_SHELL_992", "VEND_SPLIT_404"]
 
         for c_idx in range(num_clusters):
-            anomaly_id = f"ANOM_SMURF_{uuid.uuid4().hex[:8].upper()}"
+            anomaly_id = f"ANOM_SMURF_{f"{int(context.rng.integers(0, 0xFFFFFFFF)):08X}"}"
             cluster_size = int(context.rng.integers(self.cluster_size_range[0], self.cluster_size_range[1] + 1))
             vendor = str(context.rng.choice(target_vendors))
             company_code = batch.entries[0].company_code if batch.entries else "1000"
@@ -71,7 +71,7 @@ class SmurfingMutator(BaseAnomalyMutator):
                 p_date_str = item_dt.date().isoformat()
                 p_time_str = item_dt.time().strftime("%H:%M:%S")
 
-                entry_id = f"DOC_SMURF_{uuid.uuid4().hex[:8].upper()}"
+                entry_id = f"DOC_SMURF_{f"{int(context.rng.integers(0, 0xFFFFFFFF)):08X}"}"
                 line1_id = f"{entry_id}-001"
                 line2_id = f"{entry_id}-002"
                 cluster_entry_ids.append(entry_id)

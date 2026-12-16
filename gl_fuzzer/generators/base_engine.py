@@ -57,11 +57,12 @@ class BaseSynthesisEngine:
         batch_id: Optional[str] = None,
         target_entry_count: int = 100,
         company_code: Optional[str] = None,
+        created_at: Optional[str] = None,
     ) -> Batch:
         """Generates a batch of valid, balanced journal entries across all standard accounting cycles."""
-        b_id = batch_id or f"BATCH_{uuid.uuid4().hex[:8].upper()}"
+        b_id = batch_id or f"BATCH_{int(self.rng.integers(0, 0xFFFFFFFF)):08X}"
         cmp = company_code or str(self.rng.choice(self.company_codes))
-        now_iso = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        now_iso = created_at or f"{self.calendar.start_date.isoformat()}T00:00:00Z"
 
         entries: List[JournalEntry] = []
 
