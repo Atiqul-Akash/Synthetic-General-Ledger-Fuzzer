@@ -38,6 +38,7 @@ jobs:
         run: uv run ruff format --check gl_fuzzer tests
 
       - name: Type-check with mypy
+        if: matrix.python-version == '3.12'
         run: uv run mypy gl_fuzzer/
 
       - name: Run pytest with coverage
