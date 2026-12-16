@@ -71,6 +71,7 @@ class LineItem(BaseModel):
     plant: Optional[str] = Field(default=None, description="Plant / Facility Code (WERKS)")
     tax_jurisdiction: Optional[str] = Field(default=None, description="Tax Jurisdiction Code (TXJCD)")
     clearing_doc: Optional[str] = Field(default=None, description="Clearing Document Number (AUGBL)")
+    clearing_date: Optional[str] = Field(default=None, description="Clearing Date (AUGDT)")
 
     @model_validator(mode="after")
     def validate_and_quantize(self) -> LineItem:
@@ -110,6 +111,10 @@ class JournalEntry(BaseModel):
     lines: List[LineItem] = Field(default_factory=list, description="Line item legs")
     is_anomaly: bool = Field(default=False, description="Whether this entry contains an injected anomaly")
     anomaly_ids: List[str] = Field(default_factory=list, description="IDs of anomalies affecting this entry")
+    reversal_doc_number: Optional[str] = Field(default=None, description="SAP STBLG linked reversal document number")
+    reversal_fiscal_year: Optional[int] = Field(default=None, description="SAP STJAH linked reversal fiscal year")
+    reversal_reason: Optional[str] = Field(default=None, description="SAP reversal reason ('01' current period, '02' closed period)")
+    is_negative_posting: bool = Field(default=False, description="SAP XNEGP negative posting flag")
 
     @property
     def total_debits(self) -> Decimal:

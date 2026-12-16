@@ -26,6 +26,7 @@ class FuzzerConfig:
     base_currency: str = "USD"
     reporting_currency: str = "USD"
     macro_seasonality: bool = False
+    coa_path: Optional[str] = None
     company_codes: list[str] = field(default_factory=lambda: ["1000", "2000", "3000"])
 
 
@@ -86,7 +87,9 @@ class LedgerFuzzer:
         from gl_fuzzer.models.coa import ChartOfAccounts
         from gl_fuzzer.tax import TaxJurisdiction, TaxLocalizationEngine
 
-        coa = ChartOfAccounts.create_default()
+        from gl_fuzzer.models.coa_loader import load_coa_from_file
+
+        coa = load_coa_from_file(self.config.coa_path) if self.config.coa_path else ChartOfAccounts.create_default()
         engine = BaseSynthesisEngine(
             coa=coa,
             seed=self.config.seed,
